@@ -276,10 +276,7 @@ window.Quarto = {
    
   <ul>
   <li><a href="#the-unigram-log-likelihood-setup" id="toc-the-unigram-log-likelihood-setup" class="nav-link active" data-scroll-target="#the-unigram-log-likelihood-setup">1. The Unigram Log-Likelihood Setup</a></li>
-  <li><a href="#the-exact-log-likelihood-change-delta-log-l" id="toc-the-exact-log-likelihood-change-delta-log-l" class="nav-link" data-scroll-target="#the-exact-log-likelihood-change-delta-log-l">2. The Exact Log-Likelihood Change (<span class="math inline">\(\Delta \log L\)</span>)</a>
-  <ul class="collapse">
-  <li><a href="#numerical-verification-on-a-toy-corpus" id="toc-numerical-verification-on-a-toy-corpus" class="nav-link" data-scroll-target="#numerical-verification-on-a-toy-corpus">Numerical Verification on a Toy Corpus</a></li>
-  </ul></li>
+  <li><a href="#the-exact-log-likelihood-change-delta-log-l" id="toc-the-exact-log-likelihood-change-delta-log-l" class="nav-link" data-scroll-target="#the-exact-log-likelihood-change-delta-log-l">2. The Exact Log-Likelihood Change (<span class="math inline">\(\Delta \log L\)</span>)</a></li>
   <li><a href="#why-terms-2-and-3-can-be-ignored-first-order-taylor-expansion" id="toc-why-terms-2-and-3-can-be-ignored-first-order-taylor-expansion" class="nav-link" data-scroll-target="#why-terms-2-and-3-can-be-ignored-first-order-taylor-expansion">3. Why Terms 2 and 3 Can Be Ignored (First-Order Taylor Expansion)</a>
   <ul class="collapse">
   <li><a href="#expanding-term-3-the-corpus-shrinkage-boost" id="toc-expanding-term-3-the-corpus-shrinkage-boost" class="nav-link" data-scroll-target="#expanding-term-3-the-corpus-shrinkage-boost">Expanding Term 3 (The Corpus Shrinkage Boost)</a></li>
@@ -297,12 +294,7 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../../series/foundations-of-llms/01-tokenization-bpe/index.html">1. Tokenization &amp; BPE</a></li><li class="breadcrumb-item"><a href="../../../series/foundations-of-llms/01-tokenization-bpe/wordpiece-likelihood-proof.html">Companion: From Corpus Log-Likelihood to the WordPiece Merge Score</a></li></ol></nav>
 <div class="quarto-title">
 <h1 class="title">Companion: From Corpus Log-Likelihood to the WordPiece Merge Score</h1>
-  <div class="quarto-categories">
-    <div class="quarto-category">tokenization</div>
-    <div class="quarto-category">wordpiece</div>
-    <div class="quarto-category">math</div>
-  </div>
-  </div>
+</div>
 
 <div>
   <div class="description">
@@ -342,7 +334,6 @@ window.Quarto = {
 <li><strong>How do we safely drop the outer <span class="math inline">\(\text{count}(ab)\)</span> multiplier and the <span class="math inline">\(\log\)</span> to arrive at the second formula?</strong></li>
 </ol>
 <p>Below is the complete derivation answering both questions from first principles.</p>
-<hr>
 <section id="the-unigram-log-likelihood-setup" class="level2">
 <h2 class="anchored" data-anchor-id="the-unigram-log-likelihood-setup">1. The Unigram Log-Likelihood Setup</h2>
 <p>Suppose our training corpus currently consists of a sequence of <span class="math inline">\(N\)</span> tokens <span class="math inline">\(t_1, t_2, \dots, t_N\)</span> drawn from a vocabulary <span class="math inline">\(V\)</span>.</p>
@@ -359,8 +350,8 @@ window.Quarto = {
 <thead>
 <tr class="header">
 <th>Quantity</th>
-<th>Before Merge (<span class="math inline">\(\log L_{\text{old}}\)</span>)</th>
-<th>After Merge (<span class="math inline">\(\log L_{\text{new}}\)</span>)</th>
+<th>Before Merge <span class="math inline">\((\log L_{\text{old}})\)</span></th>
+<th>After Merge <span class="math inline">\((\log L_{\text{new}})\)</span></th>
 </tr>
 </thead>
 <tbody>
@@ -391,12 +382,11 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>Notice that merging <span class="math inline">\((a, b) \to ab\)</span> does <strong>not</strong> just replace <span class="math inline">\(c_{ab}\)</span> pairs of <span class="math inline">\((a, b)\)</span> in isolation:</p>
+<p>Notice that merging <span class="math inline">\((a, b) \to ab\)</span> does not just replace <span class="math inline">\(c_{ab}\)</span> pairs of <span class="math inline">\((a, b)\)</span> in isolation:</p>
 <ul>
 <li><strong>Leftover <span class="math inline">\(a\)</span>’s and <span class="math inline">\(b\)</span>’s lose probability mass:</strong> Any unmerged instances of <span class="math inline">\(a\)</span> and <span class="math inline">\(b\)</span> sitting elsewhere in the corpus see their counts drop from <span class="math inline">\(c_a \to c_a - c_{ab}\)</span> and <span class="math inline">\(c_b \to c_b - c_{ab}\)</span>.</li>
-<li><strong>The entire corpus shrinks:</strong> Every merged pair reduces the total token count of the corpus by <span class="math inline">\(1\)</span>, shrinking the corpus size from <span class="math inline">\(N\)</span> to <span class="math inline">\(N - c_{ab}\)</span> and slightly boosting the probability <span class="math inline">\(\frac{c_t}{N - c_{ab}}\)</span> of <em>every other token in the vocabulary</em>.</li>
+<li><strong>The entire corpus shrinks:</strong> Every merged pair reduces the total token count of the corpus by <span class="math inline">\(1\)</span>, shrinking the corpus size from <span class="math inline">\(N\)</span> to <span class="math inline">\(N - c_{ab}\)</span> and slightly boosting the probability <span class="math inline">\(\frac{c_t}{N - c_{ab}}\)</span> of every other token in the vocabulary.</li>
 </ul>
-<hr>
 </section>
 <section id="the-exact-log-likelihood-change-delta-log-l" class="level2">
 <h2 class="anchored" data-anchor-id="the-exact-log-likelihood-change-delta-log-l">2. The Exact Log-Likelihood Change (<span class="math inline">\(\Delta \log L\)</span>)</h2>
@@ -404,18 +394,6 @@ window.Quarto = {
 <p><span class="math display">\[\Delta \log L = c_{ab} \log c_{ab} + (c_a - c_{ab})\log(c_a - c_{ab}) + (c_b - c_{ab})\log(c_b - c_{ab}) - c_a \log c_a - c_b \log c_b - (N - c_{ab})\log(N - c_{ab}) + N \log N\]</span></p>
 <p>By splitting <span class="math inline">\(c_a = c_{ab} + (c_a - c_{ab})\)</span>, <span class="math inline">\(c_b = c_{ab} + (c_b - c_{ab})\)</span>, and <span class="math inline">\(N = c_{ab} + (N - c_{ab})\)</span>, we can rearrange this exact equality into three interpretable pieces:</p>
 <p><span class="math display">\[\Delta \log L = \underbrace{c_{ab} \log \left( \frac{N \cdot c_{ab}}{c_a \, c_b} \right)}_{\text{Term 1: Primary PMI Gain}} + \underbrace{(c_a - c_{ab}) \log \left( 1 - \frac{c_{ab}}{c_a} \right) + (c_b - c_{ab}) \log \left( 1 - \frac{c_{ab}}{c_b} \right)}_{\text{Term 2: Penalty on leftover } a\text{'s and } b\text{'s}} - \underbrace{(N - c_{ab}) \log \left( 1 - \frac{c_{ab}}{N} \right)}_{\text{Term 3: Corpus shrinkage boost}}\]</span></p>
-<section id="numerical-verification-on-a-toy-corpus" class="level3">
-<h3 class="anchored" data-anchor-id="numerical-verification-on-a-toy-corpus">Numerical Verification on a Toy Corpus</h3>
-<p>Suppose <span class="math inline">\(N = 1000\)</span>, <span class="math inline">\(c_a = 100\)</span>, <span class="math inline">\(c_b = 100\)</span>, and <span class="math inline">\(c_{ab} = 50\)</span> (using natural logarithms <span class="math inline">\(\ln\)</span>):</p>
-<ul>
-<li><strong>Term 1 (Textbook approximation):</strong> <span class="math inline">\(50 \ln\left(\frac{1000 \cdot 50}{100 \cdot 100}\right) = 50 \ln(5) \approx \mathbf{+80.47}\)</span></li>
-<li><strong>Term 2 (Leftover <span class="math inline">\(a\)</span> and <span class="math inline">\(b\)</span> penalty):</strong> <span class="math inline">\(50 \ln(1 - 0.5) + 50 \ln(1 - 0.5) = 100 \ln(0.5) \approx \mathbf{-69.31}\)</span></li>
-<li><strong>Term 3 (Corpus shrinkage boost from <span class="math inline">\(N=1000 \to 950\)</span>):</strong> <span class="math inline">\(-950 \ln(1 - 0.05) \approx \mathbf{+48.73}\)</span></li>
-<li><strong>Exact <span class="math inline">\(\Delta \log L\)</span>:</strong> <span class="math inline">\(80.47 - 69.31 + 48.73 = \mathbf{+59.89}\)</span></li>
-</ul>
-<p>Notice how Term 2 (negative) and Term 3 (positive) pull in opposite directions and partially cancel each other out.</p>
-<hr>
-</section>
 </section>
 <section id="why-terms-2-and-3-can-be-ignored-first-order-taylor-expansion" class="level2">
 <h2 class="anchored" data-anchor-id="why-terms-2-and-3-can-be-ignored-first-order-taylor-expansion">3. Why Terms 2 and 3 Can Be Ignored (First-Order Taylor Expansion)</h2>
@@ -441,7 +419,6 @@ window.Quarto = {
 <p><span class="math display">\[\Delta \log L = c_{ab} \cdot \left[ \underbrace{\ln \left( \frac{N \cdot c_{ab}}{c_a \, c_b} \right)}_{\text{PMI of } a \text{ and } b} + \underbrace{\mathcal{O}(1)}_{\text{bounded in } [-1,\,+1]} \right]\]</span></p>
 <p>Because <span class="math inline">\(N\)</span> is massive, the logarithmic ratio <span class="math inline">\(\ln\left(\frac{N \cdot c_{ab}}{c_a c_b}\right) = \ln \frac{P(ab)}{P(a)P(b)}\)</span> dominates the bounded <span class="math inline">\(\mathcal{O}(1)\)</span> offset. Dropping that offset gives the classic first-order approximation:</p>
 <p><span class="math display">\[\Delta \log L \approx c_{ab} \cdot \log \frac{P(ab)}{P(a)\,P(b)}\]</span></p>
-<hr>
 </section>
 </section>
 <section id="from-total-gain-to-the-simplified-score-average-gain-per-occurrence" class="level2">
@@ -459,7 +436,6 @@ window.Quarto = {
 </ol>
 <p>Stripping away <span class="math inline">\(\log\)</span> and <span class="math inline">\(N\)</span> preserves the exact ranking order of <span class="math inline">\(\frac{\Delta \log L}{c_{ab}}\)</span> and yields the standard WordPiece scoring rule:</p>
 <p><span class="math display">\[\text{score}(a,b) = \frac{c_{ab}}{c_a \cdot c_b} = \frac{\text{count}(ab)}{\text{count}(a) \cdot \text{count}(b)}\]</span></p>
-<hr>
 </section>
 <section id="references" class="level2">
 <h2 class="anchored" data-anchor-id="references">References</h2>

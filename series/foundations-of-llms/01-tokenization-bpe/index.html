@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="dcterms.date" content="2026-10-31">
+<meta name="dcterms.date" content="2026-11-28">
 <meta name="description" content="Why language models don’t read characters or words, how BPE builds a vocabulary by merging frequent pairs, and what that means in practice.">
 
 <title>Tokenization and Byte-Pair Encoding: How LLMs Turn Text into Numbers – Agentic AI Notes</title>
@@ -314,21 +314,19 @@ window.Quarto = {
    
   <ul>
   <li><a href="#why-not-characters-and-why-not-words" id="toc-why-not-characters-and-why-not-words" class="nav-link active" data-scroll-target="#why-not-characters-and-why-not-words">1. Why not characters, and why not words?</a></li>
-  <li><a href="#bpe-by-hand" id="toc-bpe-by-hand" class="nav-link" data-scroll-target="#bpe-by-hand">2. BPE by hand</a>
+  <li><a href="#byte-pair-encoding-bpe" id="toc-byte-pair-encoding-bpe" class="nav-link" data-scroll-target="#byte-pair-encoding-bpe">2. Byte-Pair Encoding (BPE)</a>
   <ul class="collapse">
-  <li><a href="#a-tiny-corpus" id="toc-a-tiny-corpus" class="nav-link" data-scroll-target="#a-tiny-corpus">A tiny corpus</a></li>
+  <li><a href="#bpe-by-hand-on-a-tiny-corpus" id="toc-bpe-by-hand-on-a-tiny-corpus" class="nav-link" data-scroll-target="#bpe-by-hand-on-a-tiny-corpus">BPE by hand on a tiny corpus</a></li>
   <li><a href="#using-the-merges-on-new-text" id="toc-using-the-merges-on-new-text" class="nav-link" data-scroll-target="#using-the-merges-on-new-text">Using the merges on new text</a></li>
   </ul></li>
   <li><a href="#when-characters-themselves-are-unknown" id="toc-when-characters-themselves-are-unknown" class="nav-link" data-scroll-target="#when-characters-themselves-are-unknown">3. When characters themselves are unknown</a></li>
   <li><a href="#the-cousins-wordpiece-and-unigram" id="toc-the-cousins-wordpiece-and-unigram" class="nav-link" data-scroll-target="#the-cousins-wordpiece-and-unigram">4. The cousins: WordPiece and Unigram</a></li>
   <li><a href="#practical-consequences" id="toc-practical-consequences" class="nav-link" data-scroll-target="#practical-consequences">5. Practical consequences</a></li>
-  <li><a href="#special-tokens-and-chat-templates" id="toc-special-tokens-and-chat-templates" class="nav-link" data-scroll-target="#special-tokens-and-chat-templates">6. Special tokens and chat templates</a></li>
-  <li><a href="#code" id="toc-code" class="nav-link" data-scroll-target="#code">7. Code</a>
+  <li><a href="#special-tokens-and-chat-templates" id="toc-special-tokens-and-chat-templates" class="nav-link" data-scroll-target="#special-tokens-and-chat-templates">6. Special tokens and chat templates</a>
   <ul class="collapse">
-  <li><a href="#bpe-from-scratch" id="toc-bpe-from-scratch" class="nav-link" data-scroll-target="#bpe-from-scratch">BPE from scratch</a></li>
   <li><a href="#a-real-tokenizer-with-hugging-face-transformers" id="toc-a-real-tokenizer-with-hugging-face-transformers" class="nav-link" data-scroll-target="#a-real-tokenizer-with-hugging-face-transformers">A real tokenizer with Hugging Face <code>transformers</code></a></li>
   </ul></li>
-  <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">8. Common pitfalls</a></li>
+  <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">7. Common pitfalls</a></li>
   <li><a href="#takeaways" id="toc-takeaways" class="nav-link" data-scroll-target="#takeaways">Takeaways</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -340,12 +338,7 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
 <h1 class="title">Tokenization and Byte-Pair Encoding: How LLMs Turn Text into Numbers</h1>
-  <div class="quarto-categories">
-    <div class="quarto-category">tokenization</div>
-    <div class="quarto-category">bpe</div>
-    <div class="quarto-category">wordpiece</div>
-  </div>
-  </div>
+</div>
 
 <div>
   <div class="description">
@@ -360,7 +353,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">October 31, 2026</p>
+      <p class="date">November 28, 2026</p>
     </div>
   </div>
   
@@ -373,7 +366,7 @@ window.Quarto = {
 
 
 <p>A language model never sees text. It sees a sequence of integers. The component that turns text into those integers (and back) is the <strong>tokenizer</strong>, and its design quietly shapes cost, context length, multilingual quality and even arithmetic ability.</p>
-<p>This article covers the one idea behind almost every modern tokenizer, <strong>subword tokenization</strong>, with Byte-Pair Encoding (BPE) as the main example. We build it by hand, implement it in about 40 lines of Python, then look at its cousins (WordPiece, Unigram), the byte-level trick that removes “unknown” tokens, and the special tokens that structure chat prompts.</p>
+<p>This article covers the one idea behind almost every modern tokenizer, <strong>subword tokenization</strong>, with Byte-Pair Encoding (BPE) as the main example. After that, we look at its cousins (WordPiece, Unigram), the byte-level trick that removes “unknown” tokens, and the special tokens that structure chat prompts.</p>
 <section id="why-not-characters-and-why-not-words" class="level2">
 <h2 class="anchored" data-anchor-id="why-not-characters-and-why-not-words">1. Why not characters, and why not words?</h2>
 <p>Pick a granularity for the pieces (“tokens”) the model reads. There are three obvious options, and two of them fail in opposite directions.</p>
@@ -417,9 +410,9 @@ window.Quarto = {
 </table>
 <p>Characters make the text 5.5× longer, which for a transformer means roughly <span class="math inline">\(5.5^2 \approx 30\times\)</span> more attention work. Words need a vocabulary 28× bigger than BPE’s. BPE sits in the middle: it turns the same text into only about 12% more tokens than word-level splitting (112M vs 100M), with a vocabulary small enough to fit in an embedding table.</p>
 </section>
-<section id="bpe-by-hand" class="level2">
-<h2 class="anchored" data-anchor-id="bpe-by-hand">2. BPE by hand</h2>
-<p>BPE comes from data compression (Gage, 1994): repeatedly replace the most frequent pair of adjacent bytes with a new, unused byte. Sennrich et al.&nbsp;adapted it to words: repeatedly merge the most frequent pair of adjacent <em>symbols</em> into one new symbol.</p>
+<section id="byte-pair-encoding-bpe" class="level2">
+<h2 class="anchored" data-anchor-id="byte-pair-encoding-bpe">2. Byte-Pair Encoding (BPE)</h2>
+<p>BPE comes from data compression (Gage, 1994): repeatedly replace the most frequent pair of adjacent bytes with a new, unused byte. Sennrich et al.&nbsp;adapted it to words: repeatedly merge the most frequent pair of adjacent symbols into one new symbol.</p>
 <p>The learning loop:</p>
 <ol type="1">
 <li>Start with a vocabulary of single characters. Write every word in the corpus as a sequence of characters.</li>
@@ -445,12 +438,12 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<section id="a-tiny-corpus" class="level3">
-<h3 class="anchored" data-anchor-id="a-tiny-corpus">A tiny corpus</h3>
-<p>Word counts: <code>hug</code> ×10, <code>pug</code> ×5, <code>pun</code> ×12, <code>bun</code> ×4, <code>hugs</code> ×5. The base vocabulary is the seven characters <code>b g h n p s u</code>.</p>
-<p><strong>Merge 1.</strong> Pair counts: <code>u g</code> = 10 + 5 + 5 = <strong>20</strong>, <code>p u</code> = 5 + 12 = 17, <code>u n</code> = 12 + 4 = 16, <code>h u</code> = 15, <code>g s</code> = 5, <code>b u</code> = 4. Winner: <code>u g</code> → <code>ug</code>.</p>
+<section id="bpe-by-hand-on-a-tiny-corpus" class="level3">
+<h3 class="anchored" data-anchor-id="bpe-by-hand-on-a-tiny-corpus">BPE by hand on a tiny corpus</h3>
+<p>Word counts: <code>hug</code> ×10, <code>pug</code> ×5, <code>pun</code> ×12, <code>bun</code> ×4, <code>hugs</code> ×5. The base vocabulary is the seven characters <code>h u g p n b s</code>.</p>
+<p><strong>Merge 1.</strong> Pair counts: <code>h u</code> = 10 + 5 = 15, <code>u g</code> = 10 + 5 + 5 = <strong>20</strong>, <code>p u</code> = 5 + 12 = 17, <code>u n</code> = 16, <code>b u</code> = 4, <code>g s</code> = 5. Winner: <code>u g</code> → <code>ug</code>.</p>
 <p>After rewriting, the corpus is <code>h ug</code> ×10, <code>p ug</code> ×5, <code>p u n</code> ×12, <code>b u n</code> ×4, <code>h ug s</code> ×5.</p>
-<p><strong>Merge 2.</strong> Counts are recomputed on the <em>rewritten</em> corpus. <code>pug</code> is now <code>p ug</code>, so it no longer contributes to <code>p u</code>, which drops from 17 to 12. Now <code>u n</code> = 16 is the top pair → <code>un</code>.</p>
+<p><strong>Merge 2.</strong> Counts are recomputed on the rewritten corpus. <code>pug</code> is now <code>p ug</code>, so it no longer contributes to <code>p u</code>, which drops from 17 to 12. Now <code>u n</code> = 16 is the top pair → <code>un</code>.</p>
 <p><strong>Merge 3.</strong> <code>h ug</code> = 10 + 5 = 15 wins → <code>hug</code>.</p>
 <table class="caption-top table">
 <thead>
@@ -516,9 +509,10 @@ window.Quarto = {
 </section>
 <section id="when-characters-themselves-are-unknown" class="level2">
 <h2 class="anchored" data-anchor-id="when-characters-themselves-are-unknown">3. When characters themselves are unknown</h2>
-<p>Try <code>mug</code> with our merges. The letter <code>m</code> was never in the corpus, so it is not in the base vocabulary, and the tokenizer can only emit <code>&lt;unk&gt;</code> for it. The original paper notes this limitation: the only symbols unknown at test time are unseen characters, or symbols whose every occurrence in the training text was merged into larger ones. The second case is rarer. A symbol can stay in the merge list but vanish from the segmented training text. Our toy shows the same thing. After five merges the segmented corpus is <code>hug</code> ×10, <code>pug</code> ×5, <code>pun</code> ×12, <code>b un</code> ×4, <code>hug s</code> ×5. The symbol <code>ug</code> is still in the merge list (it was merge 1), so it counts towards the vocabulary size. But in the segmented text it never stands alone: every <code>ug</code> now sits inside <code>hug</code> or <code>pug</code>. A network trained on this text gets no training examples for <code>ug</code> by itself. Yet a new word like <code>bug</code> is split by replaying the merges into <code>b</code> + <code>ug</code>, which hands the network a symbol it has never seen on its own. In practice the paper left such infrequent subword units out of the network’s vocabulary, so such a symbol is simply unknown to the model. The paper’s own example is <code>safeguar</code>, which only ever occurred inside <code>safeguard</code>. The authors saw no such cases at test time, and note they could be fixed by undoing specific merges.</p>
+<p>Try <code>mug</code> with our merges. The letter <code>m</code> was never in the corpus, so it is not in the base vocabulary, and the tokenizer can only emit <code>&lt;unk&gt;</code> for it. The original paper notes this limitation: the only symbols unknown at test time are unseen characters, or symbols whose every occurrence in the training text was merged into larger ones.</p>
+<p>The second case is a bit subtle. A symbol can stay in the merge list but vanish from the segmented training text. We see this exact behavior in our toy corpus. After five merges the segmented corpus is <code>hug</code> ×10, <code>pug</code> ×5, <code>pun</code> ×12, <code>b un</code> ×4, <code>hug s</code> ×5. The symbol <code>ug</code> is still in the merge list (it was merge 1), so it counts towards the vocabulary size. But in the segmented text it never stands alone: every <code>ug</code> now sits inside <code>hug</code> or <code>pug</code>. A network trained on this text gets no training examples for <code>ug</code> by itself. Yet a new word like <code>bug</code> is split by replaying the merges into <code>b</code> + <code>ug</code>, which hands the network a symbol it has never seen on its own. In practice the paper left such infrequent subword units out of the network’s vocabulary, so such a symbol is simply unknown to the model. The paper’s own example is <code>safeguar</code>, which only ever occurred inside <code>safeguard</code>. The authors saw no such cases at test time, and note they could be fixed by undoing specific merges.</p>
 <p>Unicode contains well over a hundred thousand characters, so a base vocabulary of “every character” is large and still incomplete. <strong>Byte-level BPE</strong> fixes this by starting from bytes instead of characters. Every string, in any script, is a sequence of UTF-8 bytes, so a base vocabulary of just 256 entries can encode anything and unknown tokens become impossible. GPT-2 popularised this: its vocabulary of 50,257 entries is 256 byte tokens, 50,000 learned merges and one special end-of-text token.</p>
-<p>The cost is that non-Latin text starts out longer. In UTF-8, <code>é</code> takes 2 bytes, an emoji 4 bytes, and the Hindi word <code>नमस्ते</code> (6 characters) takes 18 bytes. Until merges cover those byte patterns, such text costs many more tokens than English. We come back to this below.</p>
+<p>The cost is that non-Latin text starts out longer. In UTF-8, <code>é</code> takes 2 bytes, an emoji 4 bytes, and the Hindi word <code>नमस्ते</code> (6 characters) takes 18 bytes. Until merges cover those byte patterns, such text costs many more tokens than English.</p>
 <p>A related fix is <em>byte fallback</em> in SentencePiece-style tokenizers: keep a normal character vocabulary, and decompose rare characters into byte tokens only when needed.</p>
 </section>
 <section id="the-cousins-wordpiece-and-unigram" class="level2">
@@ -532,8 +526,9 @@ window.Quarto = {
 <p>At encoding time, rather than replaying a merge list, WordPiece splits each word greedily by matching the longest known vocabulary entry from left to right.</p>
 <p><strong>Unigram LM</strong> (Kudo, 2018) works top-down. Start with a very large candidate vocabulary and prune. It assumes each subword occurs independently, so a segmentation <span class="math inline">\(\mathbf{x} = (x_1, \dots, x_M)\)</span> of a sentence has probability</p>
 <p><span class="math display">\[P(\mathbf{x}) = \prod_{i=1}^{M} p(x_i)\]</span></p>
-<p>where <span class="math inline">\(M\)</span> is the number of pieces and <span class="math inline">\(p(x_i)\)</span> is the probability of piece <span class="math inline">\(x_i\)</span>. The best segmentation is the one with the highest <span class="math inline">\(P(\mathbf{x})\)</span>. Training repeatedly estimates the probabilities <span class="math inline">\(p(\cdot)\)</span>, measures how much the total likelihood would drop if each piece were removed, and discards the least useful ones. A side effect is that Unigram can output several plausible segmentations with probabilities, which Kudo used as a regulariser during training.</p>
-<p><strong>SentencePiece</strong> (Kudo &amp; Richardson, 2018) is a <em>library</em>, not an algorithm: it can train either BPE or Unigram models, and it treats whitespace as an ordinary symbol so it needs no language-specific pre-splitting.</p>
+<p>where <span class="math inline">\(M\)</span> is the number of pieces and <span class="math inline">\(p(x_i)\)</span> is the probability of piece <span class="math inline">\(x_i\)</span>. The best segmentation is the one with the highest <span class="math inline">\(P(\mathbf{x})\)</span>.</p>
+<p>During the tokenizer setup, Unigram repeatedly estimates token probabilities <span class="math inline">\(p(\cdot)\)</span>, measures how much the total corpus likelihood would drop if a piece is removed, and discards the least useful ones. As a side effect, once the vocabulary is finalized, Unigram retains a crucial advantage over deterministic tokenizers like BPE or WordPiece: for any given word, it can output multiple plausible segmentations weighted by probability. Kudo levaraged this as a regularizer (preventing the model from overfitting to a single, rigid way of splitting) by keeping the tokenizer active inside the training loop: randomly sampling a different valid split for the same text at every epoch, rather than locking the dataset into a single static sequence of tokens beforehand. At inference time, this randomness is switched off, and the tokenizer deterministically defaults to the single highest-probability segmentation.</p>
+<p><strong>SentencePiece</strong> (Kudo &amp; Richardson, 2018) is a <em>library</em> (not an algorithm): it can train either BPE or Unigram models, and it treats whitespace as an ordinary symbol so it needs no language-specific pre-splitting.</p>
 <p>Rough map of who uses what (as publicly documented):</p>
 <table class="caption-top table">
 <colgroup>
@@ -569,7 +564,7 @@ window.Quarto = {
 <section id="practical-consequences" class="level2">
 <h2 class="anchored" data-anchor-id="practical-consequences">5. Practical consequences</h2>
 <p><strong>Vocabulary size is a trade-off, not a constant.</strong> A larger vocabulary shortens sequences (cheaper, more text fits in context because it possesses specific tokens for many whole words) but makes the embedding table and output layer bigger and gives rare tokens fewer training examples. Real systems range from about 30K (BERT) to 128K (Llama 3) and beyond. Sennrich et al.&nbsp;themselves describe their choice of vocabulary size as “somewhat arbitrary”.</p>
-<p><strong>Fertility.</strong> The <em>fertility</em> of a tokenizer on a text is the average number of tokens per word:</p>
+<p><strong>Fertility.</strong> The fertility of a tokenizer on a text is the average number of tokens per word:</p>
 <p><span class="math display">\[f = \frac{\text{number of tokens}}{\text{number of words}}\]</span></p>
 <p>The minimum is <span class="math inline">\(f = 1\)</span>, meaning every word is a single token. Higher is worse: more tokens means a higher bill, less room in the context window and more latency. Rust et al.&nbsp;(2021) show fertility rising sharply for languages that are poorly covered by a tokenizer’s vocabulary. The Llama 3 report quotes an average compression gain on English from 3.17 to 3.94 characters per token versus Llama 2, which is the same idea measured the other way around.</p>
 <p><strong>Numbers.</strong> A plain BPE vocabulary can split numbers inconsistently (“2024” might be one token while “2025” is two), which hurts arithmetic because digits no longer line up by place value. Tokenizers address this differently. Per a Hugging Face write-up on the topic, Llama 1/2 split every number into single digits, while Llama 3 groups digits in chunks of up to three. There is no single right answer; the point is that the <em>choice</em> is made in the tokenizer, before the model ever trains.</p>
@@ -614,103 +609,38 @@ window.Quarto = {
 &lt;|user|&gt; Explain BPE in one sentence. &lt;|end|&gt;
 &lt;|assistant|&gt;</code></pre>
 <p>The model then continues from <code>&lt;|assistant|&gt;</code> until it emits its end-of-turn token. Because every family uses different markers, never hand-build these strings. Use the tokenizer’s own chat template (shown below). It is also why EOS matters so much: a model that cannot emit its stop token keeps generating until a length limit cuts it off.</p>
-</section>
-<section id="code" class="level2">
-<h2 class="anchored" data-anchor-id="code">7. Code</h2>
-<section id="bpe-from-scratch" class="level3">
-<h3 class="anchored" data-anchor-id="bpe-from-scratch">BPE from scratch</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> collections <span class="im">import</span> Counter</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_pair_counts(corpus):</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""corpus: {tuple_of_symbols: count} -&gt; Counter of adjacent pairs."""</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    pairs <span class="op">=</span> Counter()</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> symbols, freq <span class="kw">in</span> corpus.items():</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> a, b <span class="kw">in</span> <span class="bu">zip</span>(symbols, symbols[<span class="dv">1</span>:]):</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>            pairs[(a, b)] <span class="op">+=</span> freq</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pairs</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> apply_merge(corpus, pair):</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Replace every adjacent occurrence of `pair` with the merged symbol."""</span></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    merged <span class="op">=</span> pair[<span class="dv">0</span>] <span class="op">+</span> pair[<span class="dv">1</span>]</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    new_corpus <span class="op">=</span> {}</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> symbols, freq <span class="kw">in</span> corpus.items():</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>        out, i <span class="op">=</span> [], <span class="dv">0</span></span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> i <span class="op">&lt;</span> <span class="bu">len</span>(symbols):</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> i <span class="op">&lt;</span> <span class="bu">len</span>(symbols) <span class="op">-</span> <span class="dv">1</span> <span class="kw">and</span> (symbols[i], symbols[i <span class="op">+</span> <span class="dv">1</span>]) <span class="op">==</span> pair:</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>                out.append(merged)<span class="op">;</span> i <span class="op">+=</span> <span class="dv">2</span></span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span>:</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>                out.append(symbols[i])<span class="op">;</span> i <span class="op">+=</span> <span class="dv">1</span></span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>        key <span class="op">=</span> <span class="bu">tuple</span>(out)</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>        new_corpus[key] <span class="op">=</span> new_corpus.get(key, <span class="dv">0</span>) <span class="op">+</span> freq</span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> new_corpus</span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> train_bpe(word_counts, num_merges):</span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>    corpus <span class="op">=</span> {<span class="bu">tuple</span>(w): c <span class="cf">for</span> w, c <span class="kw">in</span> word_counts.items()}</span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>    base_vocab <span class="op">=</span> <span class="bu">sorted</span>({ch <span class="cf">for</span> w <span class="kw">in</span> word_counts <span class="cf">for</span> ch <span class="kw">in</span> w})</span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    merges <span class="op">=</span> []</span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(num_merges):</span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>        pairs <span class="op">=</span> get_pair_counts(corpus)</span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> pairs:</span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>        best, count <span class="op">=</span> pairs.most_common(<span class="dv">1</span>)[<span class="dv">0</span>]   <span class="co"># ties: first pair seen wins</span></span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>        corpus <span class="op">=</span> apply_merge(corpus, best)</span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>        merges.append((best, count))</span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> base_vocab, merges</span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> encode(word, merges, base_vocab):</span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Split into characters, then replay the merges in learned order."""</span></span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>    symbols <span class="op">=</span> <span class="bu">tuple</span>(word)</span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> pair, _ <span class="kw">in</span> merges:</span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>        symbols <span class="op">=</span> <span class="bu">next</span>(<span class="bu">iter</span>(apply_merge({symbols: <span class="dv">1</span>}, pair)))</span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [s <span class="cf">if</span> (<span class="bu">len</span>(s) <span class="op">&gt;</span> <span class="dv">1</span> <span class="kw">or</span> s <span class="kw">in</span> base_vocab) <span class="cf">else</span> <span class="st">"&lt;unk&gt;"</span> <span class="cf">for</span> s <span class="kw">in</span> symbols]</span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>counts <span class="op">=</span> {<span class="st">"hug"</span>: <span class="dv">10</span>, <span class="st">"pug"</span>: <span class="dv">5</span>, <span class="st">"pun"</span>: <span class="dv">12</span>, <span class="st">"bun"</span>: <span class="dv">4</span>, <span class="st">"hugs"</span>: <span class="dv">5</span>}</span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>base, merges <span class="op">=</span> train_bpe(counts, <span class="dv">3</span>)</span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> pair, c <span class="kw">in</span> merges:</span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(pair, c)</span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(encode(<span class="st">"bugs"</span>, merges, base))   <span class="co"># ['b', 'ug', 's']</span></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(encode(<span class="st">"mug"</span>, merges, base))    <span class="co"># ['&lt;unk&gt;', 'ug']</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Output:</p>
-<pre class="text"><code>('u', 'g') 20
-('u', 'n') 16
-('h', 'ug') 15
-['b', 'ug', 's']
-['&lt;unk&gt;', 'ug']</code></pre>
-<p>Real implementations add the pieces we skipped: an end-of-word or leading-space convention, byte-level base symbols, and incremental pair-count updates instead of recounting the corpus on every merge.</p>
-</section>
 <section id="a-real-tokenizer-with-hugging-face-transformers" class="level3">
 <h3 class="anchored" data-anchor-id="a-real-tokenizer-with-hugging-face-transformers">A real tokenizer with Hugging Face <code>transformers</code></h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> transformers <span class="im">import</span> AutoTokenizer</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>tok <span class="op">=</span> AutoTokenizer.from_pretrained(<span class="st">"gpt2"</span>)        <span class="co"># byte-level BPE, 50,257 entries</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>text <span class="op">=</span> <span class="st">"Tokenization is unbelievably useful."</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>ids <span class="op">=</span> tok.encode(text)</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ids)                                          <span class="co"># integer IDs</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(tok.convert_ids_to_tokens(ids))               <span class="co"># the subword pieces</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> tok.decode(ids) <span class="op">==</span> text                      <span class="co"># lossless round trip</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Chat models ship their own template; use it instead of hand-built strings.</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>chat_tok <span class="op">=</span> AutoTokenizer.from_pretrained(<span class="st">"&lt;a-chat-model-name&gt;"</span>)</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>messages <span class="op">=</span> [{<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: <span class="st">"Explain BPE in one sentence."</span>}]</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>prompt <span class="op">=</span> chat_tok.apply_chat_template(</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    messages, tokenize<span class="op">=</span><span class="va">False</span>, add_generation_prompt<span class="op">=</span><span class="va">True</span></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(prompt)                                       <span class="co"># shows the model's real markers</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Run it with a few of your own sentences, including another language and some code, and compare token counts. Seeing the pieces is the fastest way to build intuition.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> transformers <span class="im">import</span> AutoTokenizer</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>tok <span class="op">=</span> AutoTokenizer.from_pretrained(<span class="st">"gpt2"</span>)        <span class="co"># byte-level BPE, 50,257 entries</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>text <span class="op">=</span> <span class="st">"Tokenization is unbelievably useful."</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>ids <span class="op">=</span> tok.encode(text)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ids)                                          <span class="co"># integer IDs</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(tok.convert_ids_to_tokens(ids))               <span class="co"># the subword pieces</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> tok.decode(ids) <span class="op">==</span> text                      <span class="co"># lossless round trip</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Chat models ship their own template; use it instead of hand-built strings.</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>chat_tok <span class="op">=</span> AutoTokenizer.from_pretrained(<span class="st">"&lt;a-chat-model-name&gt;"</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>messages <span class="op">=</span> [{<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: <span class="st">"Explain BPE in one sentence."</span>}]</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>prompt <span class="op">=</span> chat_tok.apply_chat_template(</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    messages, tokenize<span class="op">=</span><span class="va">False</span>, add_generation_prompt<span class="op">=</span><span class="va">True</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(prompt)                                       <span class="co"># shows the model's real markers</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 </section>
 <section id="common-pitfalls" class="level2">
-<h2 class="anchored" data-anchor-id="common-pitfalls">8. Common pitfalls</h2>
+<h2 class="anchored" data-anchor-id="common-pitfalls">7. Common pitfalls</h2>
 <ul>
 <li><strong>Tokens are not words.</strong> English averages a bit over one token per word, but the ratio varies a lot by language and domain. Estimate cost and context use in tokens, never in words.</li>
 <li><strong>The tokenizer belongs to the model.</strong> IDs only mean something to the vocabulary and embedding table they were trained with. Swapping tokenizers without retraining breaks the model silently.</li>
-<li><strong>Whitespace is part of the token.</strong> In many tokenizers <code>hello</code> and <code>hello</code> (with a leading space) are different tokens. A stray trailing space in a prompt can change what the model sees.</li>
+<li><strong>Whitespace is part of the token.</strong> In many tokenizers <code>hello</code> and <code>&nbsp;hello</code> (with a leading space) are different tokens. A stray trailing space in a prompt can change what the model sees.</li>
 <li><strong>Unknown characters.</strong> A character-level base vocabulary can emit <code>&lt;unk&gt;</code> and lose information. Byte-level BPE avoids this, at the cost of longer sequences for scripts that UTF-8 encodes in several bytes.</li>
 <li><strong>Inconsistent number splitting.</strong> Do not assume digits are tokenized the same way across models or even across similar numbers. Check before trusting a model on arithmetic or on parsing numeric IDs.</li>
 <li><strong>Reading a high fertility as “the model is bad at this language”.</strong> It is a symptom of tokenizer coverage, and it directly raises cost and shrinks effective context. Measure it on your own text.</li>
 <li><strong>Hand-writing chat templates.</strong> A single wrong role marker or missing end-of-turn token can degrade output with no error. Use the template that ships with the tokenizer.</li>
-<li><strong>Letting user text become control tokens.</strong> If user-supplied text containing a special-token string is parsed as the real special token, it can corrupt the prompt structure. Treat user text as plain text.</li>
+<li><strong>Letting user text become control tokens.</strong> If user-supplied text contains a special-token string and gets parsed as an actual control token, it can break the prompt structure. Always encode user input strictly as plain text.</li>
 <li><strong>Adding new special tokens and expecting them to work.</strong> Tokens added after pretraining get embeddings that are untrained until fine-tuning teaches the model what they mean.</li>
 <li><strong>Mismatched tokenization between training stages.</strong> Anything that compares two models’ token probabilities (as RL fine-tuning methods do) requires both to use identical tokenization and special-token handling.</li>
 </ul>
@@ -720,8 +650,7 @@ window.Quarto = {
 <ul>
 <li>Models read integers; the tokenizer is the translation layer and it is learned from data.</li>
 <li>Subwords give a middle path: short sequences and an open vocabulary.</li>
-<li>BPE learns an ordered list of merges. Learn by repeatedly merging the most frequent pair (recounting each time), encode by replaying the merges in order.</li>
-<li>Vocabulary size = base symbols + merges.</li>
+<li>BPE learns an ordered list of merges. Learn by repeatedly merging the most frequent pair (recounting each time), encode by replaying the merges in order. Vocabulary size = base symbols + merges.</li>
 <li>Byte-level BPE guarantees no unknown tokens; special tokens add structure; and tokenizer choices, from vocabulary size to digit handling, directly affect cost and capability.</li>
 </ul>
 </section>

@@ -2,35 +2,35 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/04-attention-scaled-dot-product/index.html</loc>
-    <lastmod>2026-11-21T09:31:31.806Z</lastmod>
+    <lastmod>2026-11-24T02:31:33.549Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/06-multi-head-attention/index.html</loc>
-    <lastmod>2026-11-21T09:31:31.808Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.334Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/09-rope-rotary-position-embedding/rope-derivation.html</loc>
-    <lastmod>2026-11-21T09:31:31.812Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.337Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/10-rope-context-extension/index.html</loc>
-    <lastmod>2026-11-21T09:31:31.814Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.338Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/index.html</loc>
-    <lastmod>2026-11-21T11:23:04.225Z</lastmod>
+    <lastmod>2026-11-22T07:17:48.941Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/01-tokenization-bpe/index.html</loc>
-    <lastmod>2026-11-21T09:31:31.805Z</lastmod>
+    <lastmod>2026-12-01T04:58:40.353Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/03-anisotropy-whitening/derivation.html</loc>
-    <lastmod>2026-11-19T02:54:40.000Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.330Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/08-positional-encoding-basics/index.html</loc>
-    <lastmod>2026-11-21T09:31:31.810Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.336Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/index.html</loc>
@@ -50,30 +50,30 @@
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/03-anisotropy-whitening/index.html</loc>
-    <lastmod>2026-11-19T02:54:40.000Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.331Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/03-anisotropy-whitening/mev-derivation.html</loc>
-    <lastmod>2026-11-19T02:54:40.000Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.331Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/01-tokenization-bpe/wordpiece-likelihood-proof.html</loc>
-    <lastmod>2026-11-21T09:31:31.805Z</lastmod>
+    <lastmod>2026-11-24T13:10:29.837Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/05-attention-masks-encoder-decoder/index.html</loc>
-    <lastmod>2026-11-21T09:31:31.807Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.333Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/09-rope-rotary-position-embedding/index.html</loc>
-    <lastmod>2026-11-21T09:31:31.811Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.337Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/02-embeddings-token-vectors/index.html</loc>
-    <lastmod>2026-11-19T02:54:40.000Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.329Z</lastmod>
   </url>
   <url>
     <loc>https://skartheekYT.github.io/series/foundations-of-llms/07-attention-cost-kv-cache/index.html</loc>
-    <lastmod>2026-11-21T09:31:31.809Z</lastmod>
+    <lastmod>2026-11-22T07:17:44.335Z</lastmod>
   </url>
 </urlset>
