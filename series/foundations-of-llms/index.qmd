@@ -1,6 +1,7 @@
 ---
 title: "Foundations of LLMs"
 description: ""
+html-math-method: mathjax
 listing:
   contents: "*/index.qmd"
   sort: "part asc"

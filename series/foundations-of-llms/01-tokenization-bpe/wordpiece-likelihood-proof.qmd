@@ -28,8 +28,6 @@ Two questions naturally arise when looking at these equations:
 
 Below is the complete derivation answering both questions from first principles.
 
----
-
 ## 1. The Unigram Log-Likelihood Setup
 
 Suppose our training corpus currently consists of a sequence of $N$ tokens $t_1, t_2, \dots, t_N$ drawn from a vocabulary $V$. 
@@ -42,7 +40,7 @@ $$\log L = \sum_{i=1}^{N} \log P(t_i) = \sum_{t \in V} c_t \log \left(\frac{c_t}
 
 Now suppose we consider merging every adjacent pair $(a, b)$ (assuming $a \neq b$) into a single new token $ab$, which occurs $c_{ab} = \text{count}(ab)$ times. Look carefully at what happens to the corpus statistics **before** and **after** the merge:
 
-| Quantity | Before Merge ($\log L_{\text{old}}$) | After Merge ($\log L_{\text{new}}$) |
+| Quantity | Before Merge $(\log L_{\text{old}})$ | After Merge $(\log L_{\text{new}})$ |
 |---|---|---|
 | Total tokens in corpus | $N$ | $N' = N - c_{ab}$ |
 | Count of merged token $ab$ | $0$ | $c_{ab}$ |
@@ -50,12 +48,10 @@ Now suppose we consider merging every adjacent pair $(a, b)$ (assuming $a \neq b
 | Count of standalone $b$ | $c_b$ | $c'_b = c_b - c_{ab}$ |
 | Count of any other token $t \notin \{a, b, ab\}$ | $c_t$ | $c_t$ (unchanged) |
 
-Notice that merging $(a, b) \to ab$ does **not** just replace $c_{ab}$ pairs of $(a, b)$ in isolation:
+Notice that merging $(a, b) \to ab$ does not just replace $c_{ab}$ pairs of $(a, b)$ in isolation:
 
 * **Leftover $a$'s and $b$'s lose probability mass:** Any unmerged instances of $a$ and $b$ sitting elsewhere in the corpus see their counts drop from $c_a \to c_a - c_{ab}$ and $c_b \to c_b - c_{ab}$.
-* **The entire corpus shrinks:** Every merged pair reduces the total token count of the corpus by $1$, shrinking the corpus size from $N$ to $N - c_{ab}$ and slightly boosting the probability $\frac{c_t}{N - c_{ab}}$ of *every other token in the vocabulary*.
-
----
+* **The entire corpus shrinks:** Every merged pair reduces the total token count of the corpus by $1$, shrinking the corpus size from $N$ to $N - c_{ab}$ and slightly boosting the probability $\frac{c_t}{N - c_{ab}}$ of every other token in the vocabulary.
 
 ## 2. The Exact Log-Likelihood Change ($\Delta \log L$)
 
@@ -66,19 +62,6 @@ $$\Delta \log L = c_{ab} \log c_{ab} + (c_a - c_{ab})\log(c_a - c_{ab}) + (c_b -
 By splitting $c_a = c_{ab} + (c_a - c_{ab})$, $c_b = c_{ab} + (c_b - c_{ab})$, and $N = c_{ab} + (N - c_{ab})$, we can rearrange this exact equality into three interpretable pieces:
 
 $$\Delta \log L = \underbrace{c_{ab} \log \left( \frac{N \cdot c_{ab}}{c_a \, c_b} \right)}_{\text{Term 1: Primary PMI Gain}} + \underbrace{(c_a - c_{ab}) \log \left( 1 - \frac{c_{ab}}{c_a} \right) + (c_b - c_{ab}) \log \left( 1 - \frac{c_{ab}}{c_b} \right)}_{\text{Term 2: Penalty on leftover } a\text{'s and } b\text{'s}} - \underbrace{(N - c_{ab}) \log \left( 1 - \frac{c_{ab}}{N} \right)}_{\text{Term 3: Corpus shrinkage boost}}$$
-
-### Numerical Verification on a Toy Corpus
-
-Suppose $N = 1000$, $c_a = 100$, $c_b = 100$, and $c_{ab} = 50$ (using natural logarithms $\ln$):
-
-* **Term 1 (Textbook approximation):** $50 \ln\left(\frac{1000 \cdot 50}{100 \cdot 100}\right) = 50 \ln(5) \approx \mathbf{+80.47}$
-* **Term 2 (Leftover $a$ and $b$ penalty):** $50 \ln(1 - 0.5) + 50 \ln(1 - 0.5) = 100 \ln(0.5) \approx \mathbf{-69.31}$
-* **Term 3 (Corpus shrinkage boost from $N=1000 \to 950$):** $-950 \ln(1 - 0.05) \approx \mathbf{+48.73}$
-* **Exact $\Delta \log L$:** $80.47 - 69.31 + 48.73 = \mathbf{+59.89}$
-
-Notice how Term 2 (negative) and Term 3 (positive) pull in opposite directions and partially cancel each other out.
-
----
 
 ## 3. Why Terms 2 and 3 Can Be Ignored (First-Order Taylor Expansion)
 
@@ -111,8 +94,6 @@ Because $N$ is massive, the logarithmic ratio $\ln\left(\frac{N \cdot c_{ab}}{c_
 
 $$\Delta \log L \approx c_{ab} \cdot \log \frac{P(ab)}{P(a)\,P(b)}$$
 
----
-
 ## 4. From Total Gain to the Simplified Score (Average Gain per Occurrence)
 
 If we rank candidate merges directly by $\Delta \log L \approx c_{ab} \cdot \log \frac{P(ab)}{P(a)P(b)}$, notice that $c_{ab}$ sits **outside** the logarithm as a linear multiplier. Because a linear factor grows much faster than a logarithm, raw pair frequency ($c_{ab}$) will still dominate the ranking making the merge order behave almost identically to BPE.
@@ -135,8 +116,6 @@ Now we can apply two lossless monotonic simplifications to rank candidate pairs:
 Stripping away $\log$ and $N$ preserves the exact ranking order of $\frac{\Delta \log L}{c_{ab}}$ and yields the standard WordPiece scoring rule:
 
 $$\text{score}(a,b) = \frac{c_{ab}}{c_a \cdot c_b} = \frac{\text{count}(ab)}{\text{count}(a) \cdot \text{count}(b)}$$
-
----
 
 ## References
 

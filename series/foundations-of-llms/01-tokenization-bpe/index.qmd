@@ -1,7 +1,7 @@
 ---
 title: "Tokenization and Byte-Pair Encoding: How LLMs Turn Text into Numbers"
 description: "Why language models don't read characters or words, how BPE builds a vocabulary by merging frequent pairs, and what that means in practice."
-date: "2026-10-31"
+date: "2026-11-28"
 series: "Foundations of LLMs"
 part: 1
 aliases:
@@ -12,7 +12,7 @@ draft: false
 
 A language model never sees text. It sees a sequence of integers. The component that turns text into those integers (and back) is the **tokenizer**, and its design quietly shapes cost, context length, multilingual quality and even arithmetic ability.
 
-This article covers the one idea behind almost every modern tokenizer, **subword tokenization**, with Byte-Pair Encoding (BPE) as the main example. We build it by hand, implement it in about 40 lines of Python, then look at its cousins (WordPiece, Unigram), the byte-level trick that removes "unknown" tokens, and the special tokens that structure chat prompts.
+This article covers the one idea behind almost every modern tokenizer, **subword tokenization**, with Byte-Pair Encoding (BPE) as the main example. After that, we look at its cousins (WordPiece, Unigram), the byte-level trick that removes "unknown" tokens, and the special tokens that structure chat prompts.
 
 ## 1. Why not characters, and why not words?
 
@@ -34,9 +34,9 @@ Sennrich et al. (2016) measured this trade-off on a German training corpus of ab
 
 Characters make the text 5.5× longer, which for a transformer means roughly $5.5^2 \approx 30\times$ more attention work. Words need a vocabulary 28× bigger than BPE's. BPE sits in the middle: it turns the same text into only about 12% more tokens than word-level splitting (112M vs 100M), with a vocabulary small enough to fit in an embedding table.
 
-## 2. BPE by hand
+## 2. Byte-Pair Encoding (BPE)
 
-BPE comes from data compression (Gage, 1994): repeatedly replace the most frequent pair of adjacent bytes with a new, unused byte. Sennrich et al. adapted it to words: repeatedly merge the most frequent pair of adjacent *symbols* into one new symbol.
+BPE comes from data compression (Gage, 1994): repeatedly replace the most frequent pair of adjacent bytes with a new, unused byte. Sennrich et al. adapted it to words: repeatedly merge the most frequent pair of adjacent symbols into one new symbol.
 
 The learning loop:
 
@@ -55,15 +55,15 @@ flowchart LR
     E -->|"k merges done"| F["Output: base symbols<br/>+ ordered merge list"]
 ```
 
-### A tiny corpus
+### BPE by hand on a tiny corpus
 
-Word counts: `hug` ×10, `pug` ×5, `pun` ×12, `bun` ×4, `hugs` ×5. The base vocabulary is the seven characters `b g h n p s u`.
+Word counts: `hug` ×10, `pug` ×5, `pun` ×12, `bun` ×4, `hugs` ×5. The base vocabulary is the seven characters `h u g p n b s`.
 
-**Merge 1.** Pair counts: `u g` = 10 + 5 + 5 = **20**, `p u` = 5 + 12 = 17, `u n` = 12 + 4 = 16, `h u` = 15, `g s` = 5, `b u` = 4. Winner: `u g` → `ug`.
+**Merge 1.** Pair counts: `h u` = 10 + 5 = 15, `u g` = 10 + 5 + 5 = **20**, `p u` = 5 + 12 = 17, `u n` = 16, `b u` = 4, `g s` = 5. Winner: `u g` → `ug`.
 
 After rewriting, the corpus is `h ug` ×10, `p ug` ×5, `p u n` ×12, `b u n` ×4, `h ug s` ×5.
 
-**Merge 2.** Counts are recomputed on the *rewritten* corpus. `pug` is now `p ug`, so it no longer contributes to `p u`, which drops from 17 to 12. Now `u n` = 16 is the top pair → `un`.
+**Merge 2.** Counts are recomputed on the rewritten corpus. `pug` is now `p ug`, so it no longer contributes to `p u`, which drops from 17 to 12. Now `u n` = 16 is the top pair → `un`.
 
 **Merge 3.** `h ug` = 10 + 5 = 15 wins → `hug`.
 
@@ -101,11 +101,13 @@ Two details from the original paper:
 
 ## 3. When characters themselves are unknown
 
-Try `mug` with our merges. The letter `m` was never in the corpus, so it is not in the base vocabulary, and the tokenizer can only emit `<unk>` for it. The original paper notes this limitation: the only symbols unknown at test time are unseen characters, or symbols whose every occurrence in the training text was merged into larger ones. The second case is rarer. A symbol can stay in the merge list but vanish from the segmented training text. Our toy shows the same thing. After five merges the segmented corpus is `hug` ×10, `pug` ×5, `pun` ×12, `b un` ×4, `hug s` ×5. The symbol `ug` is still in the merge list (it was merge 1), so it counts towards the vocabulary size. But in the segmented text it never stands alone: every `ug` now sits inside `hug` or `pug`. A network trained on this text gets no training examples for `ug` by itself. Yet a new word like `bug` is split by replaying the merges into `b` + `ug`, which hands the network a symbol it has never seen on its own. In practice the paper left such infrequent subword units out of the network’s vocabulary, so such a symbol is simply unknown to the model. The paper’s own example is `safeguar`, which only ever occurred inside `safeguard`. The authors saw no such cases at test time, and note they could be fixed by undoing specific merges.
+Try `mug` with our merges. The letter `m` was never in the corpus, so it is not in the base vocabulary, and the tokenizer can only emit `<unk>` for it. The original paper notes this limitation: the only symbols unknown at test time are unseen characters, or symbols whose every occurrence in the training text was merged into larger ones. 
+
+The second case is a bit subtle. A symbol can stay in the merge list but vanish from the segmented training text. We see this exact behavior in our toy corpus. After five merges the segmented corpus is `hug` ×10, `pug` ×5, `pun` ×12, `b un` ×4, `hug s` ×5. The symbol `ug` is still in the merge list (it was merge 1), so it counts towards the vocabulary size. But in the segmented text it never stands alone: every `ug` now sits inside `hug` or `pug`. A network trained on this text gets no training examples for `ug` by itself. Yet a new word like `bug` is split by replaying the merges into `b` + `ug`, which hands the network a symbol it has never seen on its own. In practice the paper left such infrequent subword units out of the network’s vocabulary, so such a symbol is simply unknown to the model. The paper’s own example is `safeguar`, which only ever occurred inside `safeguard`. The authors saw no such cases at test time, and note they could be fixed by undoing specific merges.
 
 Unicode contains well over a hundred thousand characters, so a base vocabulary of "every character" is large and still incomplete. **Byte-level BPE** fixes this by starting from bytes instead of characters. Every string, in any script, is a sequence of UTF-8 bytes, so a base vocabulary of just 256 entries can encode anything and unknown tokens become impossible. GPT-2 popularised this: its vocabulary of 50,257 entries is 256 byte tokens, 50,000 learned merges and one special end-of-text token.
 
-The cost is that non-Latin text starts out longer. In UTF-8, `é` takes 2 bytes, an emoji 4 bytes, and the Hindi word `नमस्ते` (6 characters) takes 18 bytes. Until merges cover those byte patterns, such text costs many more tokens than English. We come back to this below.
+The cost is that non-Latin text starts out longer. In UTF-8, `é` takes 2 bytes, an emoji 4 bytes, and the Hindi word `नमस्ते` (6 characters) takes 18 bytes. Until merges cover those byte patterns, such text costs many more tokens than English.
 
 A related fix is *byte fallback* in SentencePiece-style tokenizers: keep a normal character vocabulary, and decompose rare characters into byte tokens only when needed.
 
@@ -129,9 +131,11 @@ At encoding time, rather than replaying a merge list, WordPiece splits each word
 
 $$P(\mathbf{x}) = \prod_{i=1}^{M} p(x_i)$$
 
-where $M$ is the number of pieces and $p(x_i)$ is the probability of piece $x_i$. The best segmentation is the one with the highest $P(\mathbf{x})$. Training repeatedly estimates the probabilities $p(\cdot)$, measures how much the total likelihood would drop if each piece were removed, and discards the least useful ones. A side effect is that Unigram can output several plausible segmentations with probabilities, which Kudo used as a regulariser during training.
+where $M$ is the number of pieces and $p(x_i)$ is the probability of piece $x_i$. The best segmentation is the one with the highest $P(\mathbf{x})$. 
 
-**SentencePiece** (Kudo & Richardson, 2018) is a *library*, not an algorithm: it can train either BPE or Unigram models, and it treats whitespace as an ordinary symbol so it needs no language-specific pre-splitting.
+During the tokenizer setup, Unigram repeatedly estimates token probabilities $p(\cdot)$, measures how much the total corpus likelihood would drop if a piece is removed, and discards the least useful ones. As a side effect, once the vocabulary is finalized, Unigram retains a crucial advantage over deterministic tokenizers like BPE or WordPiece: for any given word, it can output multiple plausible segmentations weighted by probability. Kudo levaraged this as a regularizer (preventing the model from overfitting to a single, rigid way of splitting) by keeping the tokenizer active inside the training loop: randomly sampling a different valid split for the same text at every epoch, rather than locking the dataset into a single static sequence of tokens beforehand. At inference time, this randomness is switched off, and the tokenizer deterministically defaults to the single highest-probability segmentation.
+
+**SentencePiece** (Kudo & Richardson, 2018) is a *library* (not an algorithm): it can train either BPE or Unigram models, and it treats whitespace as an ordinary symbol so it needs no language-specific pre-splitting.
 
 Rough map of who uses what (as publicly documented):
 
@@ -146,7 +150,7 @@ Rough map of who uses what (as publicly documented):
 
 **Vocabulary size is a trade-off, not a constant.** A larger vocabulary shortens sequences (cheaper, more text fits in context because it possesses specific tokens for many whole words) but makes the embedding table and output layer bigger and gives rare tokens fewer training examples. Real systems range from about 30K (BERT) to 128K (Llama 3) and beyond. Sennrich et al. themselves describe their choice of vocabulary size as "somewhat arbitrary".
 
-**Fertility.** The *fertility* of a tokenizer on a text is the average number of tokens per word:
+**Fertility.** The fertility of a tokenizer on a text is the average number of tokens per word:
 
 $$f = \frac{\text{number of tokens}}{\text{number of words}}$$
 
@@ -179,76 +183,6 @@ Chat models are trained on conversations flattened into one token stream with ro
 
 The model then continues from `<|assistant|>` until it emits its end-of-turn token. Because every family uses different markers, never hand-build these strings. Use the tokenizer's own chat template (shown below). It is also why EOS matters so much: a model that cannot emit its stop token keeps generating until a length limit cuts it off.
 
-## 7. Code
-
-### BPE from scratch
-
-```python
-from collections import Counter
-
-def get_pair_counts(corpus):
-    """corpus: {tuple_of_symbols: count} -> Counter of adjacent pairs."""
-    pairs = Counter()
-    for symbols, freq in corpus.items():
-        for a, b in zip(symbols, symbols[1:]):
-            pairs[(a, b)] += freq
-    return pairs
-
-def apply_merge(corpus, pair):
-    """Replace every adjacent occurrence of `pair` with the merged symbol."""
-    merged = pair[0] + pair[1]
-    new_corpus = {}
-    for symbols, freq in corpus.items():
-        out, i = [], 0
-        while i < len(symbols):
-            if i < len(symbols) - 1 and (symbols[i], symbols[i + 1]) == pair:
-                out.append(merged); i += 2
-            else:
-                out.append(symbols[i]); i += 1
-        key = tuple(out)
-        new_corpus[key] = new_corpus.get(key, 0) + freq
-    return new_corpus
-
-def train_bpe(word_counts, num_merges):
-    corpus = {tuple(w): c for w, c in word_counts.items()}
-    base_vocab = sorted({ch for w in word_counts for ch in w})
-    merges = []
-    for _ in range(num_merges):
-        pairs = get_pair_counts(corpus)
-        if not pairs:
-            break
-        best, count = pairs.most_common(1)[0]   # ties: first pair seen wins
-        corpus = apply_merge(corpus, best)
-        merges.append((best, count))
-    return base_vocab, merges
-
-def encode(word, merges, base_vocab):
-    """Split into characters, then replay the merges in learned order."""
-    symbols = tuple(word)
-    for pair, _ in merges:
-        symbols = next(iter(apply_merge({symbols: 1}, pair)))
-    return [s if (len(s) > 1 or s in base_vocab) else "<unk>" for s in symbols]
-
-counts = {"hug": 10, "pug": 5, "pun": 12, "bun": 4, "hugs": 5}
-base, merges = train_bpe(counts, 3)
-for pair, c in merges:
-    print(pair, c)
-print(encode("bugs", merges, base))   # ['b', 'ug', 's']
-print(encode("mug", merges, base))    # ['<unk>', 'ug']
-```
-
-Output:
-
-```text
-('u', 'g') 20
-('u', 'n') 16
-('h', 'ug') 15
-['b', 'ug', 's']
-['<unk>', 'ug']
-```
-
-Real implementations add the pieces we skipped: an end-of-word or leading-space convention, byte-level base symbols, and incremental pair-count updates instead of recounting the corpus on every merge.
-
 ### A real tokenizer with Hugging Face `transformers`
 
 ```python
@@ -271,18 +205,16 @@ prompt = chat_tok.apply_chat_template(
 print(prompt)                                       # shows the model's real markers
 ```
 
-Run it with a few of your own sentences, including another language and some code, and compare token counts. Seeing the pieces is the fastest way to build intuition.
-
-## 8. Common pitfalls
+## 7. Common pitfalls
 
 - **Tokens are not words.** English averages a bit over one token per word, but the ratio varies a lot by language and domain. Estimate cost and context use in tokens, never in words.
 - **The tokenizer belongs to the model.** IDs only mean something to the vocabulary and embedding table they were trained with. Swapping tokenizers without retraining breaks the model silently.
-- **Whitespace is part of the token.** In many tokenizers `hello` and ` hello` (with a leading space) are different tokens. A stray trailing space in a prompt can change what the model sees.
+- **Whitespace is part of the token.** In many tokenizers `hello` and <code>&nbsp;hello</code> (with a leading space) are different tokens. A stray trailing space in a prompt can change what the model sees.
 - **Unknown characters.** A character-level base vocabulary can emit `<unk>` and lose information. Byte-level BPE avoids this, at the cost of longer sequences for scripts that UTF-8 encodes in several bytes.
 - **Inconsistent number splitting.** Do not assume digits are tokenized the same way across models or even across similar numbers. Check before trusting a model on arithmetic or on parsing numeric IDs.
 - **Reading a high fertility as "the model is bad at this language".** It is a symptom of tokenizer coverage, and it directly raises cost and shrinks effective context. Measure it on your own text.
 - **Hand-writing chat templates.** A single wrong role marker or missing end-of-turn token can degrade output with no error. Use the template that ships with the tokenizer.
-- **Letting user text become control tokens.** If user-supplied text containing a special-token string is parsed as the real special token, it can corrupt the prompt structure. Treat user text as plain text.
+- **Letting user text become control tokens.** If user-supplied text contains a special-token string and gets parsed as an actual control token, it can break the prompt structure. Always encode user input strictly as plain text.
 - **Adding new special tokens and expecting them to work.** Tokens added after pretraining get embeddings that are untrained until fine-tuning teaches the model what they mean.
 - **Mismatched tokenization between training stages.** Anything that compares two models' token probabilities (as RL fine-tuning methods do) requires both to use identical tokenization and special-token handling.
 
@@ -290,8 +222,7 @@ Run it with a few of your own sentences, including another language and some cod
 
 - Models read integers; the tokenizer is the translation layer and it is learned from data.
 - Subwords give a middle path: short sequences and an open vocabulary.
-- BPE learns an ordered list of merges. Learn by repeatedly merging the most frequent pair (recounting each time), encode by replaying the merges in order.
-- Vocabulary size = base symbols + merges.
+- BPE learns an ordered list of merges. Learn by repeatedly merging the most frequent pair (recounting each time), encode by replaying the merges in order. Vocabulary size = base symbols + merges.
 - Byte-level BPE guarantees no unknown tokens; special tokens add structure; and tokenizer choices, from vocabulary size to digit handling, directly affect cost and capability.
 
 ## References

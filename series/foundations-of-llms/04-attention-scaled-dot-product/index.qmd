@@ -1,11 +1,11 @@
 ---
 title: "Scaled Dot-Product Attention, Step by Step"
-subtitle: "Queries, keys, values, and why we divide by √d_k"
+subtitle: "Queries, keys, values, and why we need scaling"
 date: "2026-11-07"
 series: "Foundations of LLMs"
 part: 4
 draft: false
-description: "How a token builds a new representation as a weighted mix of all the tokens around it: the intuition, the shapes, a worked example, and the reason for the √d_k scaling."
+description: 'How a token builds a new representation as a weighted mix of all the tokens around it: the intuition, the shapes, a worked example, and the reason for the $\sqrt{d_k}$ scaling.'
 ---
 
 This is Part 4, the first of four articles on attention. After [tokenization](../01-tokenization-bpe/index.qmd) and embeddings, every token is a vector. Attention is the operation that lets those vectors talk to each other, and it is the core of every Transformer. The next articles cover [masking, encoder-decoder and cross-attention](../05-attention-masks-encoder-decoder/index.qmd), [multi-head attention](../06-multi-head-attention/index.qmd), and [the cost of attention (KV cache, GQA, MLA)](../07-attention-cost-kv-cache/index.qmd).
