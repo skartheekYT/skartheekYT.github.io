@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="dcterms.date" content="2026-11-01">
+<meta name="dcterms.date" content="2026-12-03">
 <meta name="description" content="What anisotropy is, what the evidence says about BERT, ELMo and GPT-2, and how whitening (and Whitening-k) reshapes embeddings for similarity search.">
 
 <title>Anisotropy and Whitening: Fixing the Geometry of Embeddings – Agentic AI Notes</title>
@@ -27,41 +27,6 @@ ul.task-list li input[type="checkbox"] {
   width: 0.8em;
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
-}
-/* CSS for syntax highlighting */
-html { -webkit-text-size-adjust: 100%; }
-pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
-pre > code.sourceCode > span:empty { height: 1.2em; }
-.sourceCode { overflow: visible; }
-code.sourceCode > span { color: inherit; text-decoration: inherit; }
-div.sourceCode { margin: 1em 0; }
-pre.sourceCode { margin: 0; }
-@media screen {
-div.sourceCode { overflow: auto; }
-}
-@media print {
-pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-}
-pre.numberSource code
-  { counter-reset: source-line 0; }
-pre.numberSource code > span
-  { position: relative; left: -4em; counter-increment: source-line; }
-pre.numberSource code > span > a:first-child::before
-  { content: counter(source-line);
-    position: relative; left: -1em; text-align: right; vertical-align: baseline;
-    border: none; display: inline-block;
-    -webkit-touch-callout: none; -webkit-user-select: none;
-    -khtml-user-select: none; -moz-user-select: none;
-    -ms-user-select: none; user-select: none;
-    padding: 0 4px; width: 4em;
-  }
-pre.numberSource { margin-left: 3em;  padding-left: 4px; }
-div.sourceCode
-  {   }
-@media screen {
-pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
 </style>
 
@@ -332,7 +297,6 @@ window.Quarto = {
   <li><a href="#whitening-k-shrinking-the-vectors" id="toc-whitening-k-shrinking-the-vectors" class="nav-link" data-scroll-target="#whitening-k-shrinking-the-vectors">Whitening-<span class="math inline">\(k\)</span>: shrinking the vectors</a></li>
   <li><a href="#what-it-costs" id="toc-what-it-costs" class="nav-link" data-scroll-target="#what-it-costs">What it costs</a></li>
   </ul></li>
-  <li><a href="#try-it-a-numpy-demo" id="toc-try-it-a-numpy-demo" class="nav-link" data-scroll-target="#try-it-a-numpy-demo">Try it: a NumPy demo</a></li>
   <li><a href="#alternatives" id="toc-alternatives" class="nav-link" data-scroll-target="#alternatives">Alternatives</a></li>
   <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">Common pitfalls</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
@@ -360,7 +324,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">November 1, 2026</p>
+      <p class="date">December 3, 2026</p>
     </div>
   </div>
   
@@ -380,7 +344,7 @@ window.Quarto = {
 <p><span class="math display">\[
 \cos(\mathbf{x}, \mathbf{y}) = \frac{\sum_{i=1}^{d} x_i y_i}{\sqrt{\sum_{i=1}^{d} x_i^2}\,\sqrt{\sum_{i=1}^{d} y_i^2}}
 \]</span></p>
-<p>where <span class="math inline">\(x_i, y_i\)</span> are the coordinates of the two vectors and <span class="math inline">\(d\)</span> is the dimension. The formula is written in terms of <em>coordinates</em>, so it measures a geometric angle only if the coordinate axes are a <strong>standard orthonormal basis</strong> (perpendicular, unit length). Su et al.&nbsp;(2021) use this as a heuristic motivation: if a set of vectors is <em>isotropic</em>, it is reasonable to treat the axes as a good orthonormal basis and trust the formula; if it is not, transform it first and then take cosines. This is a motivating argument and the paper backs it with experiments.</p>
+<p>where <span class="math inline">\(x_i, y_i\)</span> are the coordinates of the two vectors and <span class="math inline">\(d\)</span> is the dimension. The formula is written in terms of coordinates, so it measures a geometric angle only if the coordinate axes are a <strong>standard orthonormal basis</strong> (perpendicular, unit length). Su et al.&nbsp;(2021) use this as a heuristic motivation: if a set of vectors is <em>isotropic</em>, it is reasonable to treat the axes as a good orthonormal basis and trust the formula; if it is not, transform it first and then take cosines. This is a motivating argument and the paper backs it with experiments.</p>
 <section id="why-non-orthonormal-axes-break-the-formula" class="level3">
 <h3 class="anchored" data-anchor-id="why-non-orthonormal-axes-break-the-formula">Why non-orthonormal axes break the formula</h3>
 <p>Suppose our embedding coordinates <span class="math inline">\((x_1, x_2)\)</span> and <span class="math inline">\((y_1, y_2)\)</span> are measured along two basis vectors <span class="math inline">\(\mathbf{b}_1, \mathbf{b}_2\)</span> that are neither perpendicular nor unit-length:</p>
@@ -398,11 +362,13 @@ window.Quarto = {
 <section id="isotropic-vs-anisotropic" class="level2">
 <h2 class="anchored" data-anchor-id="isotropic-vs-anisotropic">Isotropic vs anisotropic</h2>
 <p>A set of vectors is <strong>isotropic</strong> if its directions are spread uniformly, with no preferred direction. A practical test (used by Ethayarajh, 2019, following Arora et al., 2017): the <strong>average cosine similarity between randomly sampled pairs</strong>. For an isotropic set it is about 0. The closer it is to 1, the more <strong>anisotropic</strong> the set, which geometrically means the vectors sit in a <strong>narrow cone</strong>.</p>
+<div style="text-align: center;">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="cone.svg" class="img-fluid figure-img" alt="Left: points spread evenly around a circle, labelled isotropic. Right: points clustered in a narrow cone, labelled anisotropic. An arrow labelled whitening points from right to left."></p>
 <figcaption>Isotropic vs anisotropic embedding spaces, and what whitening does.</figcaption>
 </figure>
+</div>
 </div>
 <p>There are two ingredients that make a cloud of vectors look like that cone:</p>
 <ol type="1">
@@ -435,7 +401,7 @@ window.Quarto = {
 <p><em>Intuition:</em> If a layer does not contextualize <span class="math inline">\(w\)</span> at all, every occurrence gets the exact same vector and <span class="math inline">\(\text{SelfSim}_\ell(w) = 1\)</span>. The more a layer bends <span class="math inline">\(w\)</span>’s vector to fit its surrounding sentence, the further apart those occurrences drift, and the lower <span class="math inline">\(\text{SelfSim}_\ell(w)\)</span> drops.</p>
 <p><strong>2. Intra-sentence similarity (<span class="math inline">\(\text{IntraSim}\)</span>):</strong> Let <span class="math inline">\(s = \langle w_1, \dots, w_n \rangle\)</span> be a single sentence of <span class="math inline">\(n\)</span> words, and let <span class="math inline">\(\mathbf{s}_\ell = \frac{1}{n}\sum_{i=1}^{n} f_\ell(s, i)\)</span> be the mean of all word vectors in that sentence. The intra-sentence similarity is the average cosine between each word in <span class="math inline">\(s\)</span> and the sentence mean:</p>
 <p><span class="math display">\[\text{IntraSim}_\ell(s) = \frac{1}{n} \sum_{i=1}^{n} \cos\big(\mathbf{s}_\ell,\, f_\ell(s, i)\big)\]</span></p>
-<p><em>Intuition:</em> <span class="math inline">\(\text{SelfSim}\)</span> tells us <em>whether</em> a word’s vector changes across sentences, while <span class="math inline">\(\text{IntraSim}\)</span> tells us <em>how</em> that change shows up in space. If <span class="math inline">\(\text{SelfSim}\)</span> is low but <span class="math inline">\(\text{IntraSim}\)</span> is high, the model contextualizes crudely by pulling all words in the same sentence toward a shared sentence vector. If both <span class="math inline">\(\text{SelfSim}\)</span> and <span class="math inline">\(\text{IntraSim}\)</span> are low, every word gets a context-specific vector that still remains distinct from the other words in the same sentence.</p>
+<p><em>Intuition:</em> <span class="math inline">\(\text{SelfSim}\)</span> tells us whether a word’s vector changes across sentences, while <span class="math inline">\(\text{IntraSim}\)</span> tells us how that change shows up in space. If <span class="math inline">\(\text{SelfSim}\)</span> is low but <span class="math inline">\(\text{IntraSim}\)</span> is high, the model contextualizes crudely by pulling all words in the same sentence toward a shared sentence vector. If both <span class="math inline">\(\text{SelfSim}\)</span> and <span class="math inline">\(\text{IntraSim}\)</span> are low, every word gets a context-specific vector that still remains distinct from the other words in the same sentence.</p>
 <p><strong>3. Maximum explainable variance (<span class="math inline">\(\text{MEV}\)</span>):</strong> Stack a word <span class="math inline">\(w\)</span>’s representations across its <span class="math inline">\(n\)</span> contexts as rows of an occurrence matrix <span class="math inline">\(\mathbf{X}_w = [f_\ell(s_1, i_1); \dots; f_\ell(s_n, i_n)]\)</span>, and let <span class="math inline">\(\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_m\)</span> be its singular values. The maximum explainable variance is the fraction of total variance captured by the first principal component:</p>
 <p><span class="math display">\[\text{MEV}_\ell(w) = \frac{\sigma_1^2}{\sum_{i} \sigma_i^2}\]</span></p>
 <p><em>(For the step-by-step proof of why this ratio of squared singular values equals the maximum variance along a single 1D axis, see the <a href="../../../series/foundations-of-llms/03-anisotropy-whitening/mev-derivation.html">MEV derivation page</a>.)</em></p>
@@ -458,7 +424,7 @@ window.Quarto = {
 <section id="the-findings" class="level3">
 <h3 class="anchored" data-anchor-id="the-findings">The findings</h3>
 <p>Using the anisotropy-adjusted metrics (<span class="math inline">\(\text{SelfSim}^*\)</span>, <span class="math inline">\(\text{IntraSim}^*\)</span>, and <span class="math inline">\(\text{MEV}^*\)</span>) across all layers of ELMo, BERT, and GPT-2:</p>
-<p><strong>Finding 1: anisotropy is everywhere.</strong> In all hidden layers of all three models, <span class="math inline">\(\text{Baseline}_{\text{cos}}(f_\ell)\)</span> is clearly above 0 (the sole exception is ELMo’s layer 0, which builds character-level vectors without context or position). Anisotropy generally increases with depth. In GPT-2 it sits around 0.6 in layers 2 to 8 and then climbs steeply; in the final layer, two random words have an average cosine similarity near 1. BERT also rises with depth, though its penultimate layer (layer 11) is noticeably more anisotropic than its final layer. Because hidden layers are almost always more anisotropic than layer 0, the paper suggests anisotropy is a by-product of contextualization itself.</p>
+<p><strong>Finding 1: anisotropy is everywhere.</strong> In all hidden layers of all three models, <span class="math inline">\(\text{Baseline}_{\text{cos}}(f_\ell)\)</span> is clearly above 0 (the sole exception is ELMo’s layer 0, which builds character-level vectors without context or position). Anisotropy generally increases with depth. In GPT-2 it sits around 0.6 in layers 2 to 8 and then climbs steeply; in the final layer, two random words have an average cosine similarity near 1. BERT also mostly rises with depth (its penultimate layer is noticeably more anisotropic than its final layer). Because hidden layers are almost always more anisotropic than layer 0, the paper suggests anisotropy is a by-product of contextualization itself.</p>
 <p><strong>Finding 2: upper layers are more context-specific (especially for stopwords).</strong> Adjusted self-similarity (<span class="math inline">\(\text{SelfSim}^*\)</span>) drops steadily as layer depth increases across all three models, meaning upper layers produce representations that are much more specific to their context (with GPT-2’s final layer reaching near-zero <span class="math inline">\(\text{SelfSim}^*\)</span>). Surprisingly, <strong>stopwords</strong> such as <em>the</em>, <em>of</em>, and <em>to</em> have the lowest self-similarity of all words, even though they are not polysemous. This rules out the idea that models merely assign each word one of a finite number of dictionary “sense” vectors; instead, the sheer variety of contexts a word appears in drives the variation in its representations.</p>
 <p><strong>Finding 3: context-specificity manifests differently per model.</strong> Adjusted intra-sentence similarity (<span class="math inline">\(\text{IntraSim}^*\)</span>) diverges sharply across architectures:</p>
 <ul>
@@ -544,79 +510,6 @@ window.Quarto = {
 <h3 class="anchored" data-anchor-id="what-it-costs">What it costs</h3>
 <p>You need <span class="math inline">\(\boldsymbol{\mu}\)</span> (<span class="math inline">\(1\times d\)</span>) and <span class="math inline">\(\boldsymbol{\Sigma}\)</span> (<span class="math inline">\(d\times d\)</span>) from a representative corpus of <span class="math inline">\(N\)</span> vectors, a one-time computation of <span class="math inline">\(O(N\cdot d^2)\)</span>. Both can be accumulated incrementally in a single streaming pass (without storing the vectors); the memory needed is <span class="math inline">\(O(d^2)\)</span> (does not grow with <span class="math inline">\(N\)</span>). At query time whitening is one matrix multiply per vector.</p>
 </section>
-</section>
-<section id="try-it-a-numpy-demo" class="level2">
-<h2 class="anchored" data-anchor-id="try-it-a-numpy-demo">Try it: a NumPy demo</h2>
-<p>Synthetic data (our own), designed to be anisotropic: a large shared offset, three huge-variance directions that carry no topic information, and four “topics” hidden in small differences. We measure the average random-pair cosine and a retrieval-style score: for each vector, what fraction of its 10 nearest neighbours (by cosine) share its topic (P@10).</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>d, n_topics, per_topic <span class="op">=</span> <span class="dv">64</span>, <span class="dv">4</span>, <span class="dv">250</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># --- synthetic "anisotropic" embeddings -------------------------------------</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co"># (1) a big shared offset: every vector leans the same way</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>common <span class="op">=</span> rng.normal(size<span class="op">=</span>d)</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>common <span class="op">*=</span> <span class="fl">6.0</span> <span class="op">/</span> np.linalg.norm(common)</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># (2) three non-semantic directions with huge variance, the rest tiny</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>scales <span class="op">=</span> np.concatenate([[<span class="fl">4.0</span>, <span class="fl">3.0</span>, <span class="fl">2.0</span>], np.full(d <span class="op">-</span> <span class="dv">3</span>, <span class="fl">0.15</span>)])</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co"># (3) the "semantics": topic centres, small in every direction</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>centres <span class="op">=</span> rng.normal(size<span class="op">=</span>(n_topics, d)) <span class="op">*</span> <span class="fl">0.3</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>topic <span class="op">=</span> np.repeat(np.arange(n_topics), per_topic)</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> common <span class="op">+</span> centres[topic] <span class="op">+</span> rng.normal(size<span class="op">=</span>(<span class="bu">len</span>(topic), d)) <span class="op">*</span> scales</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> unit(A):</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A <span class="op">/</span> np.linalg.norm(A, axis<span class="op">=</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mean_cosine(A):</span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Average cosine over all pairs of distinct rows."""</span></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> unit(A) <span class="op">@</span> unit(A).T</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">len</span>(A)</span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>((S.<span class="bu">sum</span>() <span class="op">-</span> n) <span class="op">/</span> (n <span class="op">*</span> (n <span class="op">-</span> <span class="dv">1</span>)))</span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> precision_at_10(Z):</span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Of each vector's 10 nearest neighbours (cosine), what fraction share its topic?"""</span></span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> unit(Z) <span class="op">@</span> unit(Z).T</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    np.fill_diagonal(S, <span class="op">-</span>np.inf)</span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    nn <span class="op">=</span> np.argsort(<span class="op">-</span>S, axis<span class="op">=</span><span class="dv">1</span>)[:, :<span class="dv">10</span>]</span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>((topic[nn] <span class="op">==</span> topic[:, <span class="va">None</span>]).mean())</span>
-<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit_whitening(X, k<span class="op">=</span><span class="va">None</span>):</span>
-<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Su et al. notation (row vectors): x_tilde = (x - mu) @ W, with W = U Lambda^{-1/2}."""</span></span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">=</span> X.mean(axis<span class="op">=</span><span class="dv">0</span>)</span>
-<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>    Xc <span class="op">=</span> X <span class="op">-</span> mu</span>
-<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>    cov <span class="op">=</span> Xc.T <span class="op">@</span> Xc <span class="op">/</span> <span class="bu">len</span>(X)             <span class="co"># Sigma = (1/N) sum (x-mu)^T (x-mu)</span></span>
-<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>    U, lam, _ <span class="op">=</span> np.linalg.svd(cov)       <span class="co"># Sigma = U diag(lam) U^T, lam sorted descending</span></span>
-<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> U <span class="op">/</span> np.sqrt(lam)                 <span class="co"># scale column j of U by 1 / sqrt(lam_j)</span></span>
-<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> mu, (W <span class="cf">if</span> k <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> W[:, :k])</span>
-<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>mu, W <span class="op">=</span> fit_whitening(X)</span>
-<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>Xw <span class="op">=</span> (X <span class="op">-</span> mu) <span class="op">@</span> W</span>
-<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"mean cosine, random pairs:  raw </span><span class="sc">{</span>mean_cosine(X)<span class="sc">:.3f}</span><span class="ss"> | whitened </span><span class="sc">{</span>mean_cosine(Xw)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
-<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"max |Cov(whitened) - I|:    </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">abs</span>(np.cov(Xw, rowvar<span class="op">=</span><span class="va">False</span>, bias<span class="op">=</span><span class="va">True</span>) <span class="op">-</span> np.eye(d))<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.1e}</span><span class="ss">"</span>)</span>
-<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
-<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"P@10 raw            </span><span class="sc">{</span>precision_at_10(X)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
-<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"P@10 centred only   </span><span class="sc">{</span>precision_at_10(X <span class="op">-</span> mu)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
-<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> (<span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">16</span>, <span class="dv">32</span>, <span class="dv">64</span>):</span>
-<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a>    mu_k, W_k <span class="op">=</span> fit_whitening(X, k)</span>
-<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"P@10 whitening-</span><span class="sc">{</span>k<span class="sc">:&lt;3}</span><span class="ss">  </span><span class="sc">{</span>precision_at_10((X <span class="op">-</span> mu_k) <span class="op">@</span> W_k)<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Output:</p>
-<pre class="text"><code>mean cosine, random pairs:  raw 0.539 | whitened -0.001
-max |Cov(whitened) - I|:    6.2e-15
-
-P@10 raw            0.968
-P@10 centred only   0.975
-P@10 whitening-4    0.707
-P@10 whitening-8    1.000
-P@10 whitening-16   0.954
-P@10 whitening-32   0.744
-P@10 whitening-64   0.563</code></pre>
-<p>What to notice:</p>
-<ul>
-<li>The average random-pair cosine goes from 0.539 to about 0: isotropy restored, and the covariance of the whitened data is the identity to numerical precision.</li>
-<li>On this toy data, the raw ranking is already good (P@10 0.968). Anisotropy does not automatically break retrieval; this matches the point made above.</li>
-<li><strong>Full whitening (<span class="math inline">\(k=64\)</span>) made P@10 worse (0.563).</strong> Dividing by <span class="math inline">\(\sqrt{\lambda_j}\)</span> blows up the directions with almost no variance, which here are mostly noise. Truncating to a small <span class="math inline">\(k\)</span> fixed it (1.000 at <span class="math inline">\(k=8\)</span>), and the best <span class="math inline">\(k\)</span> is data-dependent. This is the same effect the paper’s <span class="math inline">\(k\)</span>-sweep plots.</li>
-</ul>
 </section>
 <section id="alternatives" class="level2">
 <h2 class="anchored" data-anchor-id="alternatives">Alternatives</h2>

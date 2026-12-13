@@ -312,8 +312,8 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#why-plain-rope-fails-beyond-the-training-length" id="toc-why-plain-rope-fails-beyond-the-training-length" class="nav-link active" data-scroll-target="#why-plain-rope-fails-beyond-the-training-length">1. Why plain RoPE fails beyond the training length</a></li>
-  <li><a href="#the-methods" id="toc-the-methods" class="nav-link" data-scroll-target="#the-methods">2. The methods</a>
+  <li><a href="#why-plain-rope-fails-beyond-the-training-length" id="toc-why-plain-rope-fails-beyond-the-training-length" class="nav-link active" data-scroll-target="#why-plain-rope-fails-beyond-the-training-length">Why plain RoPE fails beyond the training length</a></li>
+  <li><a href="#the-methods" id="toc-the-methods" class="nav-link" data-scroll-target="#the-methods">The methods</a>
   <ul class="collapse">
   <li><a href="#position-interpolation-pi" id="toc-position-interpolation-pi" class="nav-link" data-scroll-target="#position-interpolation-pi">Position interpolation (PI)</a></li>
   <li><a href="#ntk-aware-scaling" id="toc-ntk-aware-scaling" class="nav-link" data-scroll-target="#ntk-aware-scaling">NTK-aware scaling</a></li>
@@ -322,9 +322,9 @@ window.Quarto = {
   <li><a href="#yarn" id="toc-yarn" class="nav-link" data-scroll-target="#yarn">YaRN</a></li>
   <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary">Summary</a></li>
   </ul></li>
-  <li><a href="#code" id="toc-code" class="nav-link" data-scroll-target="#code">3. Code</a></li>
-  <li><a href="#what-else-a-long-context-model-needs" id="toc-what-else-a-long-context-model-needs" class="nav-link" data-scroll-target="#what-else-a-long-context-model-needs">4. What else a long-context model needs</a></li>
-  <li><a href="#long-context-is-not-long-context-use" id="toc-long-context-is-not-long-context-use" class="nav-link" data-scroll-target="#long-context-is-not-long-context-use">5. Long context is not long-context use</a></li>
+  <li><a href="#code" id="toc-code" class="nav-link" data-scroll-target="#code">Code</a></li>
+  <li><a href="#what-else-a-long-context-model-needs" id="toc-what-else-a-long-context-model-needs" class="nav-link" data-scroll-target="#what-else-a-long-context-model-needs">What else a long-context model needs</a></li>
+  <li><a href="#long-context-is-not-long-context-use" id="toc-long-context-is-not-long-context-use" class="nav-link" data-scroll-target="#long-context-is-not-long-context-use">Long context is not long-context use</a></li>
   <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">Common pitfalls</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -365,7 +365,7 @@ window.Quarto = {
 
 <p>A model trained on 4,096-token sequences is asked to read 32,000 tokens. <a href="../../../series/foundations-of-llms/09-rope-rotary-position-embedding/index.html">Part 9</a> showed that RoPE is <em>relative</em>, so you might hope this just works. It does not. This article explains why, and walks through the main fixes: position interpolation (PI), NTK-aware scaling, dynamic scaling, NTK-by-parts and YaRN. It then covers what else a long-context model needs, and why a big context window does not guarantee the model uses it well.</p>
 <section id="why-plain-rope-fails-beyond-the-training-length" class="level2">
-<h2 class="anchored" data-anchor-id="why-plain-rope-fails-beyond-the-training-length">1. Why plain RoPE fails beyond the training length</h2>
+<h2 class="anchored" data-anchor-id="why-plain-rope-fails-beyond-the-training-length">Why plain RoPE fails beyond the training length</h2>
 <p>Recall from Part 9 that pair <span class="math inline">\(i\)</span> of a query or key is rotated by <span class="math inline">\(m\theta_i\)</span> at position <span class="math inline">\(m\)</span>, with <span class="math inline">\(\theta_i = 10000^{-2i/d}\)</span> and <span class="math inline">\(i=0,\dots,d/2-1\)</span>. Its <strong>wavelength</strong> is <span class="math inline">\(\lambda_i = 2\pi/\theta_i\)</span>, the number of tokens per full turn. Let <span class="math inline">\(L\)</span> be the training length.</p>
 <ul>
 <li><strong>Fast pairs</strong> (<span class="math inline">\(\lambda_i \ll L\)</span>) complete many turns during training, so they have seen every angle many times. Positions beyond <span class="math inline">\(L\)</span> just revisit familiar angles.</li>
@@ -381,7 +381,7 @@ window.Quarto = {
 </div>
 </section>
 <section id="the-methods" class="level2">
-<h2 class="anchored" data-anchor-id="the-methods">2. The methods</h2>
+<h2 class="anchored" data-anchor-id="the-methods">The methods</h2>
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div>
@@ -503,7 +503,7 @@ h(\theta_i) = \big(1-\gamma(r_i)\big)\frac{\theta_i}{s} + \gamma(r_i)\,\theta_i 
 </section>
 </section>
 <section id="code" class="level2">
-<h2 class="anchored" data-anchor-id="code">3. Code</h2>
+<h2 class="anchored" data-anchor-id="code">Code</h2>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rope_freqs(d, base<span class="op">=</span><span class="fl">10000.0</span>):</span>
@@ -536,13 +536,13 @@ h(\theta_i) = \big(1-\gamma(r_i)\big)\frac{\theta_i}{s} + \gamma(r_i)\,\theta_i 
 <p>To use any of these, pass the modified frequencies to the RoPE function from Part 9 (replace <code>rope_freqs(d, base)</code> by the modified array) and, for YaRN, multiply the rotated <span class="math inline">\(q\)</span> and <span class="math inline">\(k\)</span> by <code>yarn_scale(s)</code>.</p>
 </section>
 <section id="what-else-a-long-context-model-needs" class="level2">
-<h2 class="anchored" data-anchor-id="what-else-a-long-context-model-needs">4. What else a long-context model needs</h2>
+<h2 class="anchored" data-anchor-id="what-else-a-long-context-model-needs">What else a long-context model needs</h2>
 <p><strong>Continued training on long data.</strong> Adjusting the angles only makes long positions <em>legal</em>. The model still has to learn to use them. The Llama 3 report describes raising the RoPE base frequency to 500,000 and a long-context pre-training stage that increased the context in six stages from 8K to 128K tokens, using about 800B tokens. Fine-tuning recipes such as PI and YaRN are far lighter (hundreds to about a thousand steps) but are working from an already-trained model.</p>
 <p><strong>Perplexity is not the whole story.</strong> In the YaRN paper’s passkey-retrieval test (find a five-digit number hidden in a long filler text), a model whose perplexity was already rising beyond 100K tokens still retrieved the passkey at 128K. The authors conclude that the lowest perplexity point does not describe the effective context size.</p>
 <p><strong>Systems techniques (intuition only).</strong> <em>Ring Attention</em> (Liu et al., 2023) splits a very long sequence into blocks spread across devices arranged in a ring; each device keeps its block of queries and passes key-value blocks around the ring while computing attention against each block it receives, overlapping communication with compute. This makes memory per device scale with the block size rather than the full sequence and computes <em>exact</em> attention. <em>Hybrid architectures</em> use cheap local (sliding-window) attention in most layers and full attention only in some, so most of the compute scales with the window size instead of the sequence length.</p>
 </section>
 <section id="long-context-is-not-long-context-use" class="level2">
-<h2 class="anchored" data-anchor-id="long-context-is-not-long-context-use">5. Long context is not long-context use</h2>
+<h2 class="anchored" data-anchor-id="long-context-is-not-long-context-use">Long context is not long-context use</h2>
 <p>A model that accepts 1M tokens does not necessarily use all of them. The “lost in the middle” study (Liu et al., 2023) placed the relevant passage at different positions in long inputs and found accuracy highest when it sat at the beginning or the end of the context and lowest when it was in the middle. Using long contexts well takes both positional machinery that keeps working at long range <em>and</em> training on tasks that reward retrieving from far away.</p>
 </section>
 <section id="common-pitfalls" class="level2">

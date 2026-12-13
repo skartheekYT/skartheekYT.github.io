@@ -278,23 +278,23 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#the-problem-attention-is-a-set-operation" id="toc-the-problem-attention-is-a-set-operation" class="nav-link active" data-scroll-target="#the-problem-attention-is-a-set-operation">1. The problem: attention is a set operation</a>
+  <li><a href="#the-problem-attention-is-a-set-operation" id="toc-the-problem-attention-is-a-set-operation" class="nav-link active" data-scroll-target="#the-problem-attention-is-a-set-operation">The problem: attention is a set operation</a>
   <ul class="collapse">
   <li><a href="#a-subtlety-causal-masks-leak-a-little-position" id="toc-a-subtlety-causal-masks-leak-a-little-position" class="nav-link" data-scroll-target="#a-subtlety-causal-masks-leak-a-little-position">A subtlety: causal masks leak a little position</a></li>
   </ul></li>
-  <li><a href="#where-can-position-enter" id="toc-where-can-position-enter" class="nav-link" data-scroll-target="#where-can-position-enter">2. Where can position enter?</a></li>
-  <li><a href="#sinusoidal-encoding-original-transformer" id="toc-sinusoidal-encoding-original-transformer" class="nav-link" data-scroll-target="#sinusoidal-encoding-original-transformer">3. Sinusoidal encoding (original Transformer)</a>
+  <li><a href="#where-can-position-enter" id="toc-where-can-position-enter" class="nav-link" data-scroll-target="#where-can-position-enter">Where can position enter?</a></li>
+  <li><a href="#sinusoidal-encoding-original-transformer" id="toc-sinusoidal-encoding-original-transformer" class="nav-link" data-scroll-target="#sinusoidal-encoding-original-transformer">Sinusoidal encoding (original Transformer)</a>
   <ul class="collapse">
-  <li><a href="#start-with-a-binary-counter" id="toc-start-with-a-binary-counter" class="nav-link" data-scroll-target="#start-with-a-binary-counter">3.1 Start with a binary counter</a></li>
-  <li><a href="#from-bits-to-sinusoids" id="toc-from-bits-to-sinusoids" class="nav-link" data-scroll-target="#from-bits-to-sinusoids">3.2 From bits to sinusoids</a></li>
-  <li><a href="#what-the-encoding-looks-like" id="toc-what-the-encoding-looks-like" class="nav-link" data-scroll-target="#what-the-encoding-looks-like">3.3 What the encoding looks like</a></li>
-  <li><a href="#why-sine-and-cosine" id="toc-why-sine-and-cosine" class="nav-link" data-scroll-target="#why-sine-and-cosine">3.4 Why sine and cosine?</a></li>
-  <li><a href="#trade-offs" id="toc-trade-offs" class="nav-link" data-scroll-target="#trade-offs">3.5 Trade-offs</a></li>
+  <li><a href="#start-with-a-binary-counter" id="toc-start-with-a-binary-counter" class="nav-link" data-scroll-target="#start-with-a-binary-counter">Start with a binary counter</a></li>
+  <li><a href="#from-bits-to-sinusoids" id="toc-from-bits-to-sinusoids" class="nav-link" data-scroll-target="#from-bits-to-sinusoids">From bits to sinusoids</a></li>
+  <li><a href="#what-the-encoding-looks-like" id="toc-what-the-encoding-looks-like" class="nav-link" data-scroll-target="#what-the-encoding-looks-like">What the encoding looks like</a></li>
+  <li><a href="#why-sine-and-cosine" id="toc-why-sine-and-cosine" class="nav-link" data-scroll-target="#why-sine-and-cosine">Why sine and cosine?</a></li>
+  <li><a href="#trade-offs" id="toc-trade-offs" class="nav-link" data-scroll-target="#trade-offs">Trade-offs</a></li>
   </ul></li>
-  <li><a href="#learned-absolute-embeddings" id="toc-learned-absolute-embeddings" class="nav-link" data-scroll-target="#learned-absolute-embeddings">4. Learned absolute embeddings</a></li>
-  <li><a href="#relative-position-biases" id="toc-relative-position-biases" class="nav-link" data-scroll-target="#relative-position-biases">5. Relative position biases</a></li>
-  <li><a href="#alibi-a-fixed-linear-penalty-on-distance" id="toc-alibi-a-fixed-linear-penalty-on-distance" class="nav-link" data-scroll-target="#alibi-a-fixed-linear-penalty-on-distance">6. ALiBi: a fixed linear penalty on distance</a></li>
-  <li><a href="#side-by-side" id="toc-side-by-side" class="nav-link" data-scroll-target="#side-by-side">7. Side by side</a></li>
+  <li><a href="#learned-absolute-embeddings" id="toc-learned-absolute-embeddings" class="nav-link" data-scroll-target="#learned-absolute-embeddings">Learned absolute embeddings</a></li>
+  <li><a href="#relative-position-biases" id="toc-relative-position-biases" class="nav-link" data-scroll-target="#relative-position-biases">Relative position biases</a></li>
+  <li><a href="#alibi-a-fixed-linear-penalty-on-distance" id="toc-alibi-a-fixed-linear-penalty-on-distance" class="nav-link" data-scroll-target="#alibi-a-fixed-linear-penalty-on-distance">ALiBi: a fixed linear penalty on distance</a></li>
+  <li><a href="#side-by-side" id="toc-side-by-side" class="nav-link" data-scroll-target="#side-by-side">Side by side</a></li>
   <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">Common pitfalls</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -335,7 +335,7 @@ window.Quarto = {
 
 <p>Take the sentence “the cat sat on the mat” and shuffle it into “mat the on sat cat the”. A transformer layer (without a causal mask), as originally defined, produces the <em>same</em> vector for the token “sat” in both cases. Self-attention has no built-in notion of order. This article covers why, what we do about it, and four classic answers: sinusoidal, learned absolute, relative biases, and ALiBi. <a href="../../../series/foundations-of-llms/09-rope-rotary-position-embedding/index.html">Part 9</a> covers rotary embeddings (RoPE), and <a href="../../../series/foundations-of-llms/10-rope-context-extension/index.html">Part 10</a> covers stretching a model to longer contexts.</p>
 <section id="the-problem-attention-is-a-set-operation" class="level2">
-<h2 class="anchored" data-anchor-id="the-problem-attention-is-a-set-operation">1. The problem: attention is a set operation</h2>
+<h2 class="anchored" data-anchor-id="the-problem-attention-is-a-set-operation">The problem: attention is a set operation</h2>
 <p>For a sequence of token vectors <span class="math inline">\(x_1,\dots,x_N \in \mathbb{R}^d\)</span> (rows of a matrix <span class="math inline">\(X\)</span>), one attention head computes</p>
 <p><span class="math display">\[
 \text{Attn}(X) = \text{softmax}\!\left(\frac{(XW_q)(XW_k)^\top}{\sqrt{d_k}}\right) XW_v
@@ -355,7 +355,7 @@ window.Quarto = {
 </section>
 </section>
 <section id="where-can-position-enter" class="level2">
-<h2 class="anchored" data-anchor-id="where-can-position-enter">2. Where can position enter?</h2>
+<h2 class="anchored" data-anchor-id="where-can-position-enter">Where can position enter?</h2>
 <p>There are three natural places, and each classic method picks one.</p>
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
@@ -387,9 +387,9 @@ window.Quarto = {
 <p>The methods below trade these off differently.</p>
 </section>
 <section id="sinusoidal-encoding-original-transformer" class="level2">
-<h2 class="anchored" data-anchor-id="sinusoidal-encoding-original-transformer">3. Sinusoidal encoding (original Transformer)</h2>
+<h2 class="anchored" data-anchor-id="sinusoidal-encoding-original-transformer">Sinusoidal encoding (original Transformer)</h2>
 <section id="start-with-a-binary-counter" class="level3">
-<h3 class="anchored" data-anchor-id="start-with-a-binary-counter">3.1 Start with a binary counter</h3>
+<h3 class="anchored" data-anchor-id="start-with-a-binary-counter">Start with a binary counter</h3>
 <p>How would you tag positions <span class="math inline">\(0,1,2,\dots\)</span> with numbers a network can use? The raw integer <span class="math inline">\(pos\)</span> is a poor choice: it is unbounded, and large values would swamp the token embedding. Binary counting suggests something better. Here are the first eight positions written with three bits:</p>
 <table class="caption-top table">
 <thead>
@@ -464,7 +464,7 @@ Read down each column:
 <p>Bits are a poor fit for a neural network, though. Each bit is a square wave that jumps between exactly 0 and 1. That is discrete and not differentiable.</p>
 </section>
 <section id="from-bits-to-sinusoids" class="level3">
-<h3 class="anchored" data-anchor-id="from-bits-to-sinusoids">3.2 From bits to sinusoids</h3>
+<h3 class="anchored" data-anchor-id="from-bits-to-sinusoids">From bits to sinusoids</h3>
 <p>Vaswani et al.&nbsp;(2017) kept the idea of cascading frequencies, not the square wave. They did not use sinusoids as a smooth squiggle that approximates the exact 0s and 1s of a bit. They wanted a <strong>continuous</strong> version of the counter, where each embedding dimension plays the role of one bit:</p>
 <ul>
 <li>the lowest dimensions act like the rightmost bits and oscillate rapidly;</li>
@@ -482,7 +482,7 @@ PE(pos, 2i+1) = \cos\!\left(\frac{pos}{10000^{2i/d}}\right)
 <p>The binary analogy has limits: bit periods double each time (2, 4, 8, …), while here the wavelengths grow by the constant factor <span class="math inline">\(10000^{2/d}\)</span> from one pair to the next, so they span a much wider range with the same number of dimensions.</p>
 </section>
 <section id="what-the-encoding-looks-like" class="level3">
-<h3 class="anchored" data-anchor-id="what-the-encoding-looks-like">3.3 What the encoding looks like</h3>
+<h3 class="anchored" data-anchor-id="what-the-encoding-looks-like">What the encoding looks like</h3>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="sinusoidal-heatmap.svg" class="img-fluid figure-img"></p>
@@ -552,7 +552,7 @@ pos(x) = C \cdot 10000^{x/d} \implies x = \frac{d}{4}\,\log_{10}\!\left(\frac{po
 </section>
 </section>
 <section id="why-sine-and-cosine" class="level3">
-<h3 class="anchored" data-anchor-id="why-sine-and-cosine">3.4 Why sine and cosine?</h3>
+<h3 class="anchored" data-anchor-id="why-sine-and-cosine">Why sine and cosine?</h3>
 <p>The authors chose this specific mathematical pairing to satisfy a hypothesis: the model could learn to attend by relative position if any positional shift <span class="math inline">\(PE(pos+k)\)</span> could be represented as a simple linear function of <span class="math inline">\(PE(pos)\)</span>. The sine and cosine pair achieves exactly this. For one pair with angular frequency <span class="math inline">\(\omega_i = 10000^{-2i/d}\)</span>:</p>
 <p><span class="math display">\[
 \begin{pmatrix}\sin\omega_i(pos+k)\\ \cos\omega_i(pos+k)\end{pmatrix}
@@ -563,12 +563,12 @@ pos(x) = C \cdot 10000^{x/d} \implies x = \frac{d}{4}\,\log_{10}\!\left(\frac{po
 <p>Shifting a position by <span class="math inline">\(k\)</span> rotates each pair by an angle that depends only on <span class="math inline">\(k\)</span>. Keep this “shift = rotation” picture in mind: RoPE in Part 9 is built on exactly this idea, applied in a different place.</p>
 </section>
 <section id="trade-offs" class="level3">
-<h3 class="anchored" data-anchor-id="trade-offs">3.5 Trade-offs</h3>
+<h3 class="anchored" data-anchor-id="trade-offs">Trade-offs</h3>
 <p>No parameters, deterministic, and defined for any position. But it is added once at the input, so position has to survive through all layers, and the model must learn to decode relative offsets from absolute fingerprints. In practice the extrapolation is poor: Press et al.&nbsp;(2022) showed that a sinusoidal model, although it technically can be evaluated at longer lengths, extrapolates very little beyond its training length. Because the network has never encountered those higher positions during training, it simply hasn’t learned how to interpret their novel positional signals. The original paper also tried learned position embeddings and found nearly identical results.</p>
 </section>
 </section>
 <section id="learned-absolute-embeddings" class="level2">
-<h2 class="anchored" data-anchor-id="learned-absolute-embeddings">4. Learned absolute embeddings</h2>
+<h2 class="anchored" data-anchor-id="learned-absolute-embeddings">Learned absolute embeddings</h2>
 <p>GPT-2 and BERT instead keep a trainable table <span class="math inline">\(E_{pos} \in \mathbb{R}^{L_{max}\times d}\)</span> and compute the input as</p>
 <p><span class="math display">\[
 h_0^{(pos)} = \text{TokenEmbed}(x_{pos}) + E_{pos}[pos]
@@ -580,7 +580,7 @@ h_0^{(pos)} = \text{TokenEmbed}(x_{pos}) + E_{pos}[pos]
 </ul>
 </section>
 <section id="relative-position-biases" class="level2">
-<h2 class="anchored" data-anchor-id="relative-position-biases">5. Relative position biases</h2>
+<h2 class="anchored" data-anchor-id="relative-position-biases">Relative position biases</h2>
 <p>Language mostly cares about <em>how far apart</em> tokens are, not their absolute index. Several methods make that explicit by feeding the relative distance <span class="math inline">\(i - j\)</span> into attention:</p>
 <ul>
 <li><strong>Shaw et al.&nbsp;(2018)</strong> add learned relative-position embeddings (indexed by the distance, <em>clipped</em> to a maximum) to the keys and values. The clipping encodes the hypothesis that precise distance stops mattering beyond some range.</li>
@@ -596,7 +596,7 @@ h_0^{(pos)} = \text{TokenEmbed}(x_{pos}) + E_{pos}[pos]
 <p>Both work <em>inside attention</em> rather than on the input embeddings, so the token vectors stay free of position. T5’s bias touches only the scores; ALiBi pushes that idea to the extreme.</p>
 </section>
 <section id="alibi-a-fixed-linear-penalty-on-distance" class="level2">
-<h2 class="anchored" data-anchor-id="alibi-a-fixed-linear-penalty-on-distance">6. ALiBi: a fixed linear penalty on distance</h2>
+<h2 class="anchored" data-anchor-id="alibi-a-fixed-linear-penalty-on-distance">ALiBi: a fixed linear penalty on distance</h2>
 <p>Press et al.&nbsp;(2022) drop positional embeddings altogether. For a query at position <span class="math inline">\(i\)</span> and a key at position <span class="math inline">\(j\)</span>, they subtract a penalty proportional to their absolute distance from the attention score:</p>
 <p><span class="math display">\[
 \text{score}_{ij}^{(h)} = \frac{q_i^\top k_j}{\sqrt{d_k}} - m_h\vert{}i-j\vert{}
@@ -612,7 +612,7 @@ h_0^{(pos)} = \text{TokenEmbed}(x_{pos}) + E_{pos}[pos]
 <p><strong>Caveats.</strong> The bias is fixed, so the model cannot reshape it. A strong recency prior suits language modeling but may not suit every task. Later work reports that ALiBi’s extrapolation, while better than sinusoidal, is still limited rather than unbounded (for instance, the YaRN paper summarizes it as only “limited generalization”). Most recent open models moved to RoPE instead (Part 2).</p>
 </section>
 <section id="side-by-side" class="level2">
-<h2 class="anchored" data-anchor-id="side-by-side">7. Side by side</h2>
+<h2 class="anchored" data-anchor-id="side-by-side">Side by side</h2>
 <p>Note: “How Position is Modeled” indicates whether the method assigns a vector based on a token’s exact index (absolute) or only measures the distance between pairs of tokens (relative).</p>
 <table class="caption-top table">
 <colgroup>

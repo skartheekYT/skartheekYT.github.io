@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="dcterms.date" content="2026-11-01">
+<meta name="dcterms.date" content="2026-12-01">
 <meta name="description" content="What the embedding layer actually is, where its vectors come from, how weight tying works, and why the geometry of embeddings matters.">
 
 <title>From Token IDs to Vectors: How LLMs Embed Text – Agentic AI Notes</title>
@@ -27,41 +27,6 @@ ul.task-list li input[type="checkbox"] {
   width: 0.8em;
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
-}
-/* CSS for syntax highlighting */
-html { -webkit-text-size-adjust: 100%; }
-pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
-pre > code.sourceCode > span:empty { height: 1.2em; }
-.sourceCode { overflow: visible; }
-code.sourceCode > span { color: inherit; text-decoration: inherit; }
-div.sourceCode { margin: 1em 0; }
-pre.sourceCode { margin: 0; }
-@media screen {
-div.sourceCode { overflow: auto; }
-}
-@media print {
-pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-}
-pre.numberSource code
-  { counter-reset: source-line 0; }
-pre.numberSource code > span
-  { position: relative; left: -4em; counter-increment: source-line; }
-pre.numberSource code > span > a:first-child::before
-  { content: counter(source-line);
-    position: relative; left: -1em; text-align: right; vertical-align: baseline;
-    border: none; display: inline-block;
-    -webkit-touch-callout: none; -webkit-user-select: none;
-    -khtml-user-select: none; -moz-user-select: none;
-    -ms-user-select: none; user-select: none;
-    padding: 0 4px; width: 4em;
-  }
-pre.numberSource { margin-left: 3em;  padding-left: 4px; }
-div.sourceCode
-  {   }
-@media screen {
-pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
 </style>
 
@@ -322,7 +287,6 @@ window.Quarto = {
   <li><a href="#measuring-closeness-cosine-similarity" id="toc-measuring-closeness-cosine-similarity" class="nav-link" data-scroll-target="#measuring-closeness-cosine-similarity">Measuring closeness: cosine similarity</a></li>
   <li><a href="#one-vector-per-token-is-only-the-starting-point" id="toc-one-vector-per-token-is-only-the-starting-point" class="nav-link" data-scroll-target="#one-vector-per-token-is-only-the-starting-point">One vector per token is only the starting point</a></li>
   <li><a href="#a-geometry-problem-anisotropy" id="toc-a-geometry-problem-anisotropy" class="nav-link" data-scroll-target="#a-geometry-problem-anisotropy">A geometry problem: anisotropy</a></li>
-  <li><a href="#code-lookup-one-hot-equivalence-weight-tying" id="toc-code-lookup-one-hot-equivalence-weight-tying" class="nav-link" data-scroll-target="#code-lookup-one-hot-equivalence-weight-tying">Code: lookup, one-hot equivalence, weight tying</a></li>
   <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">Common pitfalls</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -349,7 +313,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">November 1, 2026</p>
+      <p class="date">December 1, 2026</p>
     </div>
   </div>
   
@@ -371,7 +335,7 @@ window.Quarto = {
 <li>It is huge and almost entirely zeros (for <span class="math inline">\(|V| = 128{,}000\)</span>, one token is a 128,000-dimensional vector).</li>
 <li>Every pair of distinct tokens is exactly equally far apart (there is no geometry). “king” is no closer to “queen” than to “bicycle”, so the encoding carries no notion of similarity.</li>
 </ul>
-<p>An <strong>embedding</strong> replaces this with a short, dense, <em>learned</em> vector, typically a few thousand numbers, where similarity can be expressed by geometry.</p>
+<p>An <strong>embedding</strong> replaces this with a short, dense, learned vector, typically a few thousand numbers, where similarity can be expressed by geometry.</p>
 </section>
 <section id="the-embedding-table" class="level2">
 <h2 class="anchored" data-anchor-id="the-embedding-table">The embedding table</h2>
@@ -455,6 +419,7 @@ window.Quarto = {
 <section id="a-geometry-problem-anisotropy" class="level2">
 <h2 class="anchored" data-anchor-id="a-geometry-problem-anisotropy">A geometry problem: anisotropy</h2>
 <p>There is a significant structural challenge in using these vectors for similarity search, clustering, or recommendation. If vectors were spread evenly over all directions (<strong>isotropic</strong>), two totally unrelated vectors would have cosine similarity about 0. Ethayarajh found that in practice, contextualized representations are <strong>anisotropic</strong>: they sit in a <strong>narrow cone</strong>, so random pairs already have a high cosine similarity. The anisotropy in GPT-2’s final layer is so extreme that any two random words have an almost perfect cosine similarity on average.</p>
+<div style="text-align: center;">
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div>
@@ -468,47 +433,19 @@ window.Quarto = {
 </div>
 </div>
 </div>
+</div>
 <p>A common post-processing fix is <strong>whitening</strong>: shift the vectors so their mean is zero, then rotate and rescale so every direction has the same spread. In the notation of Su et al.&nbsp;(2021), with <span class="math inline">\(\mathbf{x}\)</span> an embedding, <span class="math inline">\(\boldsymbol{\mu}\)</span> the mean embedding over a corpus, and <span class="math inline">\(\mathbf{W}\)</span> a matrix computed from the corpus covariance:</p>
 <p><span class="math display">\[
 \tilde{\mathbf{x}} = (\mathbf{x} - \boldsymbol{\mu})\,\mathbf{W}
 \]</span></p>
-<p>Keeping only the first <span class="math inline">\(k\)</span> columns of <span class="math inline">\(\mathbf{W}\)</span> also shrinks the vectors, which speeds up retrieval. In their experiments on sentence embeddings from BERT (whitening statistics fitted on the unlabeled evaluation sentences), this improved similarity scores on several benchmarks, for example STS-B Spearman correlation 59.04 → 71.34 for BERT-base, and a 768 → 256 dimension cut scored about the same (71.43). Gains are not uniform across datasets; the deep-dive article shows where it did not help.</p>
-<p>To dive deeper, see the next article, <a href="../../../series/foundations-of-llms/03-anisotropy-whitening/index.html">Anisotropy and Whitening</a>. It covers how isotropy is measured, what Ethayarajh’s experiments show, the derivation of <span class="math inline">\(\mathbf{W}\)</span>, the dimensionality-reduction trade-off, and a runnable demo.</p>
-</section>
-<section id="code-lookup-one-hot-equivalence-weight-tying" class="level2">
-<h2 class="anchored" data-anchor-id="code-lookup-one-hot-equivalence-weight-tying">Code: lookup, one-hot equivalence, weight tying</h2>
-<p>This is a small PyTorch sketch (our own) showing the three ideas above.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch.nn <span class="im">as</span> nn</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch.nn.functional <span class="im">as</span> F</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>V, d <span class="op">=</span> <span class="dv">1000</span>, <span class="dv">16</span>                      <span class="co"># tiny vocabulary and dimension</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>emb <span class="op">=</span> nn.Embedding(V, d)             <span class="co"># E: a learned (V x d) parameter matrix</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>ids <span class="op">=</span> torch.tensor([<span class="dv">3</span>, <span class="dv">17</span>, <span class="dv">3</span>])       <span class="co"># a "sentence" of token IDs</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>H0 <span class="op">=</span> emb(ids)                        <span class="co"># lookup -&gt; shape (3, d)</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Lookup == one-hot @ E</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>one_hot <span class="op">=</span> F.one_hot(ids, num_classes<span class="op">=</span>V).<span class="bu">float</span>()   <span class="co"># (3, V)</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> torch.allclose(H0, one_hot <span class="op">@</span> emb.weight, atol<span class="op">=</span><span class="fl">1e-6</span>)</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Weight tying: the output head reuses E, so logits = h @ E^T</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>head <span class="op">=</span> nn.Linear(d, V, bias<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>head.weight <span class="op">=</span> emb.weight             <span class="co"># same Parameter object: shared, not copied</span></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>h_final <span class="op">=</span> torch.randn(<span class="dv">3</span>, d)          <span class="co"># stand-in for the final hidden states</span></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>logits <span class="op">=</span> head(h_final)               <span class="co"># (3, V), equals h_final @ emb.weight.T</span></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">sum</span>(p.numel() <span class="cf">for</span> p <span class="kw">in</span> {<span class="bu">id</span>(p): p <span class="cf">for</span> p <span class="kw">in</span></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>          <span class="bu">list</span>(emb.parameters()) <span class="op">+</span> <span class="bu">list</span>(head.parameters())}.values()))</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co"># prints V*d = 16000, not 2*V*d, because the matrix is shared</span></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>cos <span class="op">=</span> F.cosine_similarity(emb.weight[<span class="dv">3</span>], emb.weight[<span class="dv">17</span>], dim<span class="op">=</span><span class="dv">0</span>)</span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">float</span>(cos))                    <span class="co"># random-init rows: near 0 until trained</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Keeping only the first <span class="math inline">\(k\)</span> columns of <span class="math inline">\(\mathbf{W}\)</span> also shrinks the vectors, which speeds up retrieval.</p>
+<p>In their experiments on sentence embeddings from BERT (whitening statistics fitted on the unlabeled evaluation sentences), this improved similarity scores on several benchmarks, for example STS-B Spearman correlation 59.04 → 71.34 for BERT-base, and a 768 → 256 dimension cut scored about the same (71.43). Gains are not uniform across datasets; the deep-dive article shows where it did not help.</p>
+<p>To dive deeper, see the next article, <a href="../../../series/foundations-of-llms/03-anisotropy-whitening/index.html">Anisotropy and Whitening</a>. It covers how isotropy is measured, what Ethayarajh’s experiments show, the derivation of <span class="math inline">\(\mathbf{W}\)</span>, and the dimensionality-reduction trade-off.</p>
 </section>
 <section id="common-pitfalls" class="level2">
 <h2 class="anchored" data-anchor-id="common-pitfalls">Common pitfalls</h2>
 <ul>
-<li><strong>Treating the table as “meaning”.</strong> It is one context-free vector per <em>token</em>, and tokens are often sub-words, not words. Contextual meaning lives in the later layers.</li>
+<li><strong>Treating the table as “meaning”.</strong> It is one context-free vector per token, and tokens are often sub-words, not words. Contextual meaning lives in the later layers.</li>
 <li><strong>Rare tokens.</strong> Rows for tokens seen rarely get only few updates during training, so their vectors can be poorly trained.</li>
 <li><strong>Weight tying and parameter counts.</strong> Tying shares one matrix between input and output; check whether a model ties before comparing parameter counts.</li>
 <li><strong>Trusting raw cosine similarity from a pretrained model.</strong> High baseline similarity between unrelated items is a known effect (as seen above). Check the baseline on your own data, and consider post-processing or an embedding model trained for similarity.</li>

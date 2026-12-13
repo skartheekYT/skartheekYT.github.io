@@ -313,20 +313,21 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#why-not-characters-and-why-not-words" id="toc-why-not-characters-and-why-not-words" class="nav-link active" data-scroll-target="#why-not-characters-and-why-not-words">1. Why not characters, and why not words?</a></li>
-  <li><a href="#byte-pair-encoding-bpe" id="toc-byte-pair-encoding-bpe" class="nav-link" data-scroll-target="#byte-pair-encoding-bpe">2. Byte-Pair Encoding (BPE)</a>
+  <li><a href="#why-not-characters-and-why-not-words" id="toc-why-not-characters-and-why-not-words" class="nav-link active" data-scroll-target="#why-not-characters-and-why-not-words">Why not characters, and why not words?</a></li>
+  <li><a href="#byte-pair-encoding-bpe" id="toc-byte-pair-encoding-bpe" class="nav-link" data-scroll-target="#byte-pair-encoding-bpe">Byte-Pair Encoding (BPE)</a>
   <ul class="collapse">
   <li><a href="#bpe-by-hand-on-a-tiny-corpus" id="toc-bpe-by-hand-on-a-tiny-corpus" class="nav-link" data-scroll-target="#bpe-by-hand-on-a-tiny-corpus">BPE by hand on a tiny corpus</a></li>
   <li><a href="#using-the-merges-on-new-text" id="toc-using-the-merges-on-new-text" class="nav-link" data-scroll-target="#using-the-merges-on-new-text">Using the merges on new text</a></li>
   </ul></li>
-  <li><a href="#when-characters-themselves-are-unknown" id="toc-when-characters-themselves-are-unknown" class="nav-link" data-scroll-target="#when-characters-themselves-are-unknown">3. When characters themselves are unknown</a></li>
-  <li><a href="#the-cousins-wordpiece-and-unigram" id="toc-the-cousins-wordpiece-and-unigram" class="nav-link" data-scroll-target="#the-cousins-wordpiece-and-unigram">4. The cousins: WordPiece and Unigram</a></li>
-  <li><a href="#practical-consequences" id="toc-practical-consequences" class="nav-link" data-scroll-target="#practical-consequences">5. Practical consequences</a></li>
-  <li><a href="#special-tokens-and-chat-templates" id="toc-special-tokens-and-chat-templates" class="nav-link" data-scroll-target="#special-tokens-and-chat-templates">6. Special tokens and chat templates</a>
+  <li><a href="#when-characters-themselves-are-unknown" id="toc-when-characters-themselves-are-unknown" class="nav-link" data-scroll-target="#when-characters-themselves-are-unknown">When characters themselves are unknown</a></li>
+  <li><a href="#byte-level-bpe-and-byte-fallback" id="toc-byte-level-bpe-and-byte-fallback" class="nav-link" data-scroll-target="#byte-level-bpe-and-byte-fallback">Byte-level BPE and byte fallback</a></li>
+  <li><a href="#the-cousins-wordpiece-and-unigram" id="toc-the-cousins-wordpiece-and-unigram" class="nav-link" data-scroll-target="#the-cousins-wordpiece-and-unigram">The cousins: WordPiece and Unigram</a></li>
+  <li><a href="#practical-consequences" id="toc-practical-consequences" class="nav-link" data-scroll-target="#practical-consequences">Practical consequences</a></li>
+  <li><a href="#special-tokens-and-chat-templates" id="toc-special-tokens-and-chat-templates" class="nav-link" data-scroll-target="#special-tokens-and-chat-templates">Special tokens and chat templates</a>
   <ul class="collapse">
   <li><a href="#a-real-tokenizer-with-hugging-face-transformers" id="toc-a-real-tokenizer-with-hugging-face-transformers" class="nav-link" data-scroll-target="#a-real-tokenizer-with-hugging-face-transformers">A real tokenizer with Hugging Face <code>transformers</code></a></li>
   </ul></li>
-  <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">7. Common pitfalls</a></li>
+  <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">Common pitfalls</a></li>
   <li><a href="#takeaways" id="toc-takeaways" class="nav-link" data-scroll-target="#takeaways">Takeaways</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -368,7 +369,7 @@ window.Quarto = {
 <p>A language model never sees text. It sees a sequence of integers. The component that turns text into those integers (and back) is the <strong>tokenizer</strong>, and its design quietly shapes cost, context length, multilingual quality and even arithmetic ability.</p>
 <p>This article covers the one idea behind almost every modern tokenizer, <strong>subword tokenization</strong>, with Byte-Pair Encoding (BPE) as the main example. After that, we look at its cousins (WordPiece, Unigram), the byte-level trick that removes “unknown” tokens, and the special tokens that structure chat prompts.</p>
 <section id="why-not-characters-and-why-not-words" class="level2">
-<h2 class="anchored" data-anchor-id="why-not-characters-and-why-not-words">1. Why not characters, and why not words?</h2>
+<h2 class="anchored" data-anchor-id="why-not-characters-and-why-not-words">Why not characters, and why not words?</h2>
 <p>Pick a granularity for the pieces (“tokens”) the model reads. There are three obvious options, and two of them fail in opposite directions.</p>
 <ul>
 <li><strong>Whole words.</strong> The vocabulary must contain every word the model might meet. Real text keeps producing new ones: names, typos, product codes, and in languages like German, compounds such as <em>Abwasserbehandlungsanlage</em> (“sewage water treatment plant”). A word-level model maps anything outside its vocabulary to a single <code>&lt;unk&gt;</code> placeholder and loses the information.</li>
@@ -411,7 +412,7 @@ window.Quarto = {
 <p>Characters make the text 5.5× longer, which for a transformer means roughly <span class="math inline">\(5.5^2 \approx 30\times\)</span> more attention work. Words need a vocabulary 28× bigger than BPE’s. BPE sits in the middle: it turns the same text into only about 12% more tokens than word-level splitting (112M vs 100M), with a vocabulary small enough to fit in an embedding table.</p>
 </section>
 <section id="byte-pair-encoding-bpe" class="level2">
-<h2 class="anchored" data-anchor-id="byte-pair-encoding-bpe">2. Byte-Pair Encoding (BPE)</h2>
+<h2 class="anchored" data-anchor-id="byte-pair-encoding-bpe">Byte-Pair Encoding (BPE)</h2>
 <p>BPE comes from data compression (Gage, 1994): repeatedly replace the most frequent pair of adjacent bytes with a new, unused byte. Sennrich et al.&nbsp;adapted it to words: repeatedly merge the most frequent pair of adjacent symbols into one new symbol.</p>
 <p>The learning loop:</p>
 <ol type="1">
@@ -508,15 +509,19 @@ window.Quarto = {
 </section>
 </section>
 <section id="when-characters-themselves-are-unknown" class="level2">
-<h2 class="anchored" data-anchor-id="when-characters-themselves-are-unknown">3. When characters themselves are unknown</h2>
+<h2 class="anchored" data-anchor-id="when-characters-themselves-are-unknown">When characters themselves are unknown</h2>
 <p>Try <code>mug</code> with our merges. The letter <code>m</code> was never in the corpus, so it is not in the base vocabulary, and the tokenizer can only emit <code>&lt;unk&gt;</code> for it. The original paper notes this limitation: the only symbols unknown at test time are unseen characters, or symbols whose every occurrence in the training text was merged into larger ones.</p>
 <p>The second case is a bit subtle. A symbol can stay in the merge list but vanish from the segmented training text. We see this exact behavior in our toy corpus. After five merges the segmented corpus is <code>hug</code> ×10, <code>pug</code> ×5, <code>pun</code> ×12, <code>b un</code> ×4, <code>hug s</code> ×5. The symbol <code>ug</code> is still in the merge list (it was merge 1), so it counts towards the vocabulary size. But in the segmented text it never stands alone: every <code>ug</code> now sits inside <code>hug</code> or <code>pug</code>. A network trained on this text gets no training examples for <code>ug</code> by itself. Yet a new word like <code>bug</code> is split by replaying the merges into <code>b</code> + <code>ug</code>, which hands the network a symbol it has never seen on its own. In practice the paper left such infrequent subword units out of the network’s vocabulary, so such a symbol is simply unknown to the model. The paper’s own example is <code>safeguar</code>, which only ever occurred inside <code>safeguard</code>. The authors saw no such cases at test time, and note they could be fixed by undoing specific merges.</p>
+</section>
+<section id="byte-level-bpe-and-byte-fallback" class="level2">
+<h2 class="anchored" data-anchor-id="byte-level-bpe-and-byte-fallback">Byte-level BPE and byte fallback</h2>
 <p>Unicode contains well over a hundred thousand characters, so a base vocabulary of “every character” is large and still incomplete. <strong>Byte-level BPE</strong> fixes this by starting from bytes instead of characters. Every string, in any script, is a sequence of UTF-8 bytes, so a base vocabulary of just 256 entries can encode anything and unknown tokens become impossible. GPT-2 popularised this: its vocabulary of 50,257 entries is 256 byte tokens, 50,000 learned merges and one special end-of-text token.</p>
 <p>The cost is that non-Latin text starts out longer. In UTF-8, <code>é</code> takes 2 bytes, an emoji 4 bytes, and the Hindi word <code>नमस्ते</code> (6 characters) takes 18 bytes. Until merges cover those byte patterns, such text costs many more tokens than English.</p>
-<p>A related fix is <em>byte fallback</em> in SentencePiece-style tokenizers: keep a normal character vocabulary, and decompose rare characters into byte tokens only when needed.</p>
+<p>In reality, rather than adding every single Unicode character seen in the training data, tokenizers typically build their base character vocabulary using a <em>character coverage threshold</em> (for example, keeping only the most frequent characters that account for 99.95% of the corpus). Common letters and punctuation easily make the cut, while rare symbols (<code>🚀</code>, <code>🐉</code>, <code>௵</code>) are intentionally excluded so the vocabulary doesn’t bloat to 100,000+ entries just for characters seen once or twice.</p>
+<p>A related fix to all this is <em>byte fallback</em> in SentencePiece-style tokenizers: keep that normal character vocabulary alongside 256 dedicated byte tokens, and decompose rare characters into those bytes only when needed. Unlike an <code>&lt;unk&gt;</code> token, which permanently erases the original character, decomposing into raw UTF-8 bytes is reversible (the tokenizer can reconstruct the exact character back when detokenizing). In theory, you might worry that those fallback byte tokens would never be seen during training; in practice, messy web-scale corpora always contain enough stray symbols for all 256 byte embeddings to get updated during pretraining rather than staying random.</p>
 </section>
 <section id="the-cousins-wordpiece-and-unigram" class="level2">
-<h2 class="anchored" data-anchor-id="the-cousins-wordpiece-and-unigram">4. The cousins: WordPiece and Unigram</h2>
+<h2 class="anchored" data-anchor-id="the-cousins-wordpiece-and-unigram">The cousins: WordPiece and Unigram</h2>
 <p>BPE is not the only way to choose a subword vocabulary. Two others are also worth knowing atleast at the intuition level.</p>
 <p><strong>WordPiece</strong> (Schuster &amp; Nakajima, 2012; used by BERT, Devlin et al., 2019) also grows its vocabulary bottom-up, but chooses merges by their effect on the likelihood of the training data, not by raw count. The original criterion is the total likelihood gain. The version taught in most tutorials is a simplification that ranks pairs by the gain per occurrence (see the <a href="../../../series/foundations-of-llms/01-tokenization-bpe/wordpiece-likelihood-proof.html">complete mathematical derivation here</a>).</p>
 <p>In practice, that reduces to ranking candidate pairs <span class="math inline">\((a, b)\)</span> by</p>
@@ -562,7 +567,7 @@ window.Quarto = {
 </table>
 </section>
 <section id="practical-consequences" class="level2">
-<h2 class="anchored" data-anchor-id="practical-consequences">5. Practical consequences</h2>
+<h2 class="anchored" data-anchor-id="practical-consequences">Practical consequences</h2>
 <p><strong>Vocabulary size is a trade-off, not a constant.</strong> A larger vocabulary shortens sequences (cheaper, more text fits in context because it possesses specific tokens for many whole words) but makes the embedding table and output layer bigger and gives rare tokens fewer training examples. Real systems range from about 30K (BERT) to 128K (Llama 3) and beyond. Sennrich et al.&nbsp;themselves describe their choice of vocabulary size as “somewhat arbitrary”.</p>
 <p><strong>Fertility.</strong> The fertility of a tokenizer on a text is the average number of tokens per word:</p>
 <p><span class="math display">\[f = \frac{\text{number of tokens}}{\text{number of words}}\]</span></p>
@@ -571,7 +576,7 @@ window.Quarto = {
 <p><strong>Code.</strong> Indentation and repeated whitespace can burn many tokens unless the vocabulary contains merged whitespace pieces. Code-heavy training data usually leads to those being learned.</p>
 </section>
 <section id="special-tokens-and-chat-templates" class="level2">
-<h2 class="anchored" data-anchor-id="special-tokens-and-chat-templates">6. Special tokens and chat templates</h2>
+<h2 class="anchored" data-anchor-id="special-tokens-and-chat-templates">Special tokens and chat templates</h2>
 <p>Some vocabulary entries are not learned from text. <strong>Special tokens</strong> are reserved symbols that carry <em>structure</em>, not language. They must stay atomic: the tokenizer must never split them into characters.</p>
 <table class="caption-top table">
 <colgroup>
@@ -631,7 +636,7 @@ window.Quarto = {
 </section>
 </section>
 <section id="common-pitfalls" class="level2">
-<h2 class="anchored" data-anchor-id="common-pitfalls">7. Common pitfalls</h2>
+<h2 class="anchored" data-anchor-id="common-pitfalls">Common pitfalls</h2>
 <ul>
 <li><strong>Tokens are not words.</strong> English averages a bit over one token per word, but the ratio varies a lot by language and domain. Estimate cost and context use in tokens, never in words.</li>
 <li><strong>The tokenizer belongs to the model.</strong> IDs only mean something to the vocabulary and embedding table they were trained with. Swapping tokenizers without retraining breaks the model silently.</li>

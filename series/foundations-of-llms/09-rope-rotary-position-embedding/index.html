@@ -313,15 +313,15 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#the-goal" id="toc-the-goal" class="nav-link active" data-scroll-target="#the-goal">1. The goal</a></li>
-  <li><a href="#the-idea-in-2d" id="toc-the-idea-in-2d" class="nav-link" data-scroll-target="#the-idea-in-2d">2. The idea in 2D</a></li>
-  <li><a href="#from-2d-to-d-dimensions" id="toc-from-2d-to-d-dimensions" class="nav-link" data-scroll-target="#from-2d-to-d-dimensions">3. From 2D to <span class="math inline">\(d\)</span> dimensions</a></li>
-  <li><a href="#where-rope-is-applied-and-why-only-there" id="toc-where-rope-is-applied-and-why-only-there" class="nav-link" data-scroll-target="#where-rope-is-applied-and-why-only-there">4. Where RoPE is applied, and why only there</a></li>
-  <li><a href="#what-do-the-different-frequencies-do" id="toc-what-do-the-different-frequencies-do" class="nav-link" data-scroll-target="#what-do-the-different-frequencies-do">5. What do the different frequencies do?</a></li>
-  <li><a href="#long-term-decay-what-the-paper-claims-precisely" id="toc-long-term-decay-what-the-paper-claims-precisely" class="nav-link" data-scroll-target="#long-term-decay-what-the-paper-claims-precisely">6. Long-term decay: what the paper claims, precisely</a></li>
-  <li><a href="#compatibility-with-linear-attention" id="toc-compatibility-with-linear-attention" class="nav-link" data-scroll-target="#compatibility-with-linear-attention">7. Compatibility with linear attention</a></li>
-  <li><a href="#code" id="toc-code" class="nav-link" data-scroll-target="#code">8. Code</a></li>
-  <li><a href="#what-the-original-evidence-shows" id="toc-what-the-original-evidence-shows" class="nav-link" data-scroll-target="#what-the-original-evidence-shows">9. What the original evidence shows</a></li>
+  <li><a href="#the-goal" id="toc-the-goal" class="nav-link active" data-scroll-target="#the-goal">The goal</a></li>
+  <li><a href="#the-idea-in-2d" id="toc-the-idea-in-2d" class="nav-link" data-scroll-target="#the-idea-in-2d">The idea in 2D</a></li>
+  <li><a href="#from-2d-to-d-dimensions" id="toc-from-2d-to-d-dimensions" class="nav-link" data-scroll-target="#from-2d-to-d-dimensions">From 2D to <span class="math inline">\(d\)</span> dimensions</a></li>
+  <li><a href="#where-rope-is-applied-and-why-only-there" id="toc-where-rope-is-applied-and-why-only-there" class="nav-link" data-scroll-target="#where-rope-is-applied-and-why-only-there">Where RoPE is applied, and why only there</a></li>
+  <li><a href="#what-do-the-different-frequencies-do" id="toc-what-do-the-different-frequencies-do" class="nav-link" data-scroll-target="#what-do-the-different-frequencies-do">What do the different frequencies do?</a></li>
+  <li><a href="#long-term-decay-what-the-paper-claims-precisely" id="toc-long-term-decay-what-the-paper-claims-precisely" class="nav-link" data-scroll-target="#long-term-decay-what-the-paper-claims-precisely">Long-term decay: what the paper claims, precisely</a></li>
+  <li><a href="#compatibility-with-linear-attention" id="toc-compatibility-with-linear-attention" class="nav-link" data-scroll-target="#compatibility-with-linear-attention">Compatibility with linear attention</a></li>
+  <li><a href="#code" id="toc-code" class="nav-link" data-scroll-target="#code">Code</a></li>
+  <li><a href="#what-the-original-evidence-shows" id="toc-what-the-original-evidence-shows" class="nav-link" data-scroll-target="#what-the-original-evidence-shows">What the original evidence shows</a></li>
   <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">Common pitfalls</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -362,7 +362,7 @@ window.Quarto = {
 
 <p><a href="../../../series/foundations-of-llms/08-positional-encoding-basics/index.html">Part 8</a> showed why attention needs position information and covered the classic methods. Rotary Position Embedding (RoPE; Su et al., 2021, the “RoFormer” paper) is the method most modern open LLM families build on; the YaRN paper lists the LLaMA, GPT-NeoX and PaLM families as RoPE models. The idea fits in one sentence: <strong>rotate each query and key by an angle proportional to its position, and the dot product between them then automatically depends on how far apart they are.</strong></p>
 <section id="the-goal" class="level2">
-<h2 class="anchored" data-anchor-id="the-goal">1. The goal</h2>
+<h2 class="anchored" data-anchor-id="the-goal">The goal</h2>
 <p>Write the position-aware query and key as <span class="math inline">\(f_q(x_m, m)\)</span> and <span class="math inline">\(f_k(x_n, n)\)</span>, where <span class="math inline">\(x_m, x_n\)</span> are the embeddings of the tokens at positions <span class="math inline">\(m\)</span> and <span class="math inline">\(n\)</span>. We want their inner product to depend on the two contents and on the relative offset only:</p>
 <p><span class="math display">\[
 \langle f_q(x_m, m),\, f_k(x_n, n)\rangle = g(x_m, x_n, m-n)
@@ -370,7 +370,7 @@ window.Quarto = {
 <p><span class="math inline">\(g\)</span> is just “some function of those three things”. Why relative? A phrase should behave the same whether it sits at position 5 or at position 5000, and attention between two words should depend on how far apart they are, not on where in the document they happen to be.</p>
 </section>
 <section id="the-idea-in-2d" class="level2">
-<h2 class="anchored" data-anchor-id="the-idea-in-2d">2. The idea in 2D</h2>
+<h2 class="anchored" data-anchor-id="the-idea-in-2d">The idea in 2D</h2>
 <p>Start with a query and a key that are 2-dimensional. The dot product of two vectors is <span class="math inline">\(|a||b|\cos(\text{angle between them})\)</span>. It only cares about the lengths and the angle between the vectors.</p>
 <p>So: <strong>rotate</strong> the query by <span class="math inline">\(m\theta\)</span> and the key by <span class="math inline">\(n\theta\)</span>, where <span class="math inline">\(\theta\)</span> is a fixed angle. Rotations do not change lengths. The angle between the rotated vectors is the original angle plus <span class="math inline">\((n-m)\theta\)</span>. Shift both positions by the same amount and nothing changes.</p>
 <div class="quarto-figure quarto-figure-center">
@@ -394,7 +394,7 @@ window.Quarto = {
 <p>The RoFormer paper derives this as a solution of the requirement in Section 1, using complex numbers. The full derivation, including the assumptions it makes, is on the <a href="../../../series/foundations-of-llms/09-rope-rotary-position-embedding/rope-derivation.html">companion page</a>.</p>
 </section>
 <section id="from-2d-to-d-dimensions" class="level2">
-<h2 class="anchored" data-anchor-id="from-2d-to-d-dimensions">3. From 2D to <span class="math inline">\(d\)</span> dimensions</h2>
+<h2 class="anchored" data-anchor-id="from-2d-to-d-dimensions">From 2D to <span class="math inline">\(d\)</span> dimensions</h2>
 <p>Real queries have <span class="math inline">\(d\)</span> dimensions (the head dimension, often 64 or 128). RoPE splits them into <span class="math inline">\(d/2\)</span> pairs <span class="math inline">\((x^{(1)},x^{(2)}), (x^{(3)},x^{(4)}),\dots\)</span> and rotates each pair as its own 2D plane, <strong>each with its own angle</strong>:</p>
 <p><span class="math display">\[
 \theta_i = 10000^{-2i/d}, \qquad i = 0, 1, \dots, \tfrac d2 - 1
@@ -418,7 +418,7 @@ R^d_{\Theta,m}\,x = x \odot \begin{pmatrix}\cos m\theta_0\\ \cos m\theta_0\\ \co
 <p>where <span class="math inline">\(\odot\)</span> is element-wise multiplication. This is a couple of element-wise operations on <span class="math inline">\(x\)</span>, with the cos and sin tables computed once.</p>
 </section>
 <section id="where-rope-is-applied-and-why-only-there" class="level2">
-<h2 class="anchored" data-anchor-id="where-rope-is-applied-and-why-only-there">4. Where RoPE is applied, and why only there</h2>
+<h2 class="anchored" data-anchor-id="where-rope-is-applied-and-why-only-there">Where RoPE is applied, and why only there</h2>
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div>
@@ -446,7 +446,7 @@ R^d_{\Theta,m}\,x = x \odot \begin{pmatrix}\cos m\theta_0\\ \cos m\theta_0\\ \co
 </ol>
 </section>
 <section id="what-do-the-different-frequencies-do" class="level2">
-<h2 class="anchored" data-anchor-id="what-do-the-different-frequencies-do">5. What do the different frequencies do?</h2>
+<h2 class="anchored" data-anchor-id="what-do-the-different-frequencies-do">What do the different frequencies do?</h2>
 <p>Pair <span class="math inline">\(i\)</span> rotates by <span class="math inline">\(\theta_i\)</span> radians per token, so it completes a full turn every <span class="math inline">\(\lambda_i = 2\pi/\theta_i = 2\pi\cdot 10000^{2i/d}\)</span> tokens. These are the same geometric frequencies as the sinusoidal encoding of Part 1, now applied by rotation to <span class="math inline">\(q\)</span> and <span class="math inline">\(k\)</span>. For a head dimension <span class="math inline">\(d=128\)</span>:</p>
 <ul>
 <li>pair <span class="math inline">\(0\)</span> turns every <span class="math inline">\(2\pi\approx 6.3\)</span> tokens (about one radian per token);</li>
@@ -455,12 +455,12 @@ R^d_{\Theta,m}\,x = x \odot \begin{pmatrix}\cos m\theta_0\\ \cos m\theta_0\\ \co
 <p>Think of the hands of a clock. Fast pairs tell nearby offsets apart precisely, but they wrap around, so at long range a fast pair’s angle is ambiguous. Slow pairs barely move across a few tokens, but their angle changes steadily over thousands of tokens, which gives a coarse sense of large distances. Part 3 builds on this: extending context windows is mostly about what to do with the slow pairs.</p>
 </section>
 <section id="long-term-decay-what-the-paper-claims-precisely" class="level2">
-<h2 class="anchored" data-anchor-id="long-term-decay-what-the-paper-claims-precisely">6. Long-term decay: what the paper claims, precisely</h2>
+<h2 class="anchored" data-anchor-id="long-term-decay-what-the-paper-claims-precisely">Long-term decay: what the paper claims, precisely</h2>
 <p>The paper states that with <span class="math inline">\(\theta_i = 10000^{-2i/d}\)</span> the inner product has a <strong>long-term decay</strong>: the dependence between tokens shrinks as their relative distance grows. The argument bounds the score by an expression involving <span class="math inline">\(\frac{2}{d}\sum_j |S_j|\)</span>, where <span class="math inline">\(S_j=\sum_{l&lt;j}e^{\mathrm{i}(m-n)\theta_l}\)</span> is a sum of unit complex numbers rotating at the pair frequencies. The paper then shows numerically that this average shrinks (with oscillations) as <span class="math inline">\(|m-n|\)</span> grows.</p>
 <p>Two honest qualifiers. This is a bound on a <em>proxy</em>, not a statement that every attention weight decays with distance. A model can learn to concentrate its query and key energy in slow pairs and attend far away. And the paper’s own limitations section says the authors do not have a faithful explanation for why RoPE converges faster, or does better on long texts, than the baselines. Details and our own plot of the proxy are on the <a href="../../../series/foundations-of-llms/09-rope-rotary-position-embedding/rope-derivation.html">companion page</a>.</p>
 </section>
 <section id="compatibility-with-linear-attention" class="level2">
-<h2 class="anchored" data-anchor-id="compatibility-with-linear-attention">7. Compatibility with linear attention</h2>
+<h2 class="anchored" data-anchor-id="compatibility-with-linear-attention">Compatibility with linear attention</h2>
 <p>Standard attention computes all <span class="math inline">\(N^2\)</span> query-key scores. <em>Linear attention</em> (Katharopoulos et al., 2020) replaces <span class="math inline">\(\exp(q^\top k/\sqrt d)\)</span> by a kernel <span class="math inline">\(\phi(q)^\top\varphi(k)\)</span> with non-negative feature maps <span class="math inline">\(\phi,\varphi\)</span>. Then the sum <span class="math inline">\(\sum_n \varphi(k_n)v_n^\top\)</span> can be computed once and reused for every query, giving <span class="math inline">\(O(N)\)</span> cost.</p>
 <p>Additive position encodings and relative biases put position <em>inside the pairwise score</em>, which does not factor into a separate function of <span class="math inline">\(q\)</span> and of <span class="math inline">\(k\)</span>. RoPE acts on each vector separately, so it still factors. The paper rotates the feature-mapped vectors:</p>
 <p><span class="math display">\[
@@ -469,7 +469,7 @@ R^d_{\Theta,m}\,x = x \odot \begin{pmatrix}\cos m\theta_0\\ \cos m\theta_0\\ \co
 <p>The denominator is left <strong>unrotated</strong>: rotated terms can be negative, and a sum of mixed-sign terms could hit zero. The numerator can then contain negative terms, so the weights are not strictly probabilities, but the paper argues they still model importance. The paper demonstrates this with a Performer (a linear-attention transformer) on enwik8, where adding RoPE lowered the training loss.</p>
 </section>
 <section id="code" class="level2">
-<h2 class="anchored" data-anchor-id="code">8. Code</h2>
+<h2 class="anchored" data-anchor-id="code">Code</h2>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rope_freqs(d, base<span class="op">=</span><span class="fl">10000.0</span>):</span>
@@ -517,7 +517,7 @@ R^d_{\Theta,m}\,x = x \odot \begin{pmatrix}\cos m\theta_0\\ \cos m\theta_0\\ \co
 <p><strong>KV cache.</strong> During generation, the keys of past tokens are cached. With plain RoPE you can cache keys <em>after</em> rotation: each key is rotated once by its own position, and a new query rotated by its own position gives the right relative score against all of them (check 4 above). One caveat appears in Part 3: methods that change the scaling as the sequence grows (dynamic scaling) require caching keys <em>before</em> rotation, because every token’s rotation changes when the scale changes.</p>
 </section>
 <section id="what-the-original-evidence-shows" class="level2">
-<h2 class="anchored" data-anchor-id="what-the-original-evidence-shows">9. What the original evidence shows</h2>
+<h2 class="anchored" data-anchor-id="what-the-original-evidence-shows">What the original evidence shows</h2>
 <p>It is worth knowing how modest the original experiments were, since RoPE’s current dominance comes mainly from later large-scale use:</p>
 <ul>
 <li>WMT 2014 English-to-German translation: BLEU 27.5 for RoFormer versus 27.3 for the Transformer-base baseline.</li>
