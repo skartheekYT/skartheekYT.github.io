@@ -1,7 +1,7 @@
 ---
 title: "Anisotropy and Whitening: Fixing the Geometry of Embeddings"
 description: "What anisotropy is, what the evidence says about BERT, ELMo and GPT-2, and how whitening (and Whitening-k) reshapes embeddings for similarity search."
-date: "2026-11-01"
+date: "2026-12-03"
 draft: false
 series: "Foundations of LLMs"
 part: 3
@@ -21,7 +21,7 @@ $$
 \cos(\mathbf{x}, \mathbf{y}) = \frac{\sum_{i=1}^{d} x_i y_i}{\sqrt{\sum_{i=1}^{d} x_i^2}\,\sqrt{\sum_{i=1}^{d} y_i^2}}
 $$
 
-where $x_i, y_i$ are the coordinates of the two vectors and $d$ is the dimension. The formula is written in terms of *coordinates*, so it measures a geometric angle only if the coordinate axes are a **standard orthonormal basis** (perpendicular, unit length). Su et al. (2021) use this as a heuristic motivation: if a set of vectors is *isotropic*, it is reasonable to treat the axes as a good orthonormal basis and trust the formula; if it is not, transform it first and then take cosines. This is a motivating argument and the paper backs it with experiments.
+where $x_i, y_i$ are the coordinates of the two vectors and $d$ is the dimension. The formula is written in terms of coordinates, so it measures a geometric angle only if the coordinate axes are a **standard orthonormal basis** (perpendicular, unit length). Su et al. (2021) use this as a heuristic motivation: if a set of vectors is *isotropic*, it is reasonable to treat the axes as a good orthonormal basis and trust the formula; if it is not, transform it first and then take cosines. This is a motivating argument and the paper backs it with experiments.
 
 ### Why non-orthonormal axes break the formula
 
@@ -45,7 +45,9 @@ This is why Su et al. (2021) apply a whitening transformation $\tilde{\mathbf{x}
 
 A set of vectors is **isotropic** if its directions are spread uniformly, with no preferred direction. A practical test (used by Ethayarajh, 2019, following Arora et al., 2017): the **average cosine similarity between randomly sampled pairs**. For an isotropic set it is about 0. The closer it is to 1, the more **anisotropic** the set, which geometrically means the vectors sit in a **narrow cone**.
 
+::: {style="text-align: center;"}
 ![Isotropic vs anisotropic embedding spaces, and what whitening does.](cone.svg){fig-alt="Left: points spread evenly around a circle, labelled isotropic. Right: points clustered in a narrow cone, labelled anisotropic. An arrow labelled whitening points from right to left."}
+:::
 
 There are two ingredients that make a cloud of vectors look like that cone:
 
@@ -77,7 +79,7 @@ $$\text{SelfSim}_\ell(w) = \frac{1}{n^2 - n} \sum_{j=1}^{n} \sum_{k \ne j} \cos\
 
 $$\text{IntraSim}_\ell(s) = \frac{1}{n} \sum_{i=1}^{n} \cos\big(\mathbf{s}_\ell,\, f_\ell(s, i)\big)$$
 
-*Intuition:* $\text{SelfSim}$ tells us *whether* a word's vector changes across sentences, while $\text{IntraSim}$ tells us *how* that change shows up in space. If $\text{SelfSim}$ is low but $\text{IntraSim}$ is high, the model contextualizes crudely by pulling all words in the same sentence toward a shared sentence vector. If both $\text{SelfSim}$ and $\text{IntraSim}$ are low, every word gets a context-specific vector that still remains distinct from the other words in the same sentence.
+*Intuition:* $\text{SelfSim}$ tells us whether a word's vector changes across sentences, while $\text{IntraSim}$ tells us how that change shows up in space. If $\text{SelfSim}$ is low but $\text{IntraSim}$ is high, the model contextualizes crudely by pulling all words in the same sentence toward a shared sentence vector. If both $\text{SelfSim}$ and $\text{IntraSim}$ are low, every word gets a context-specific vector that still remains distinct from the other words in the same sentence.
 
 **3. Maximum explainable variance ($\text{MEV}$):** Stack a word $w$'s representations across its $n$ contexts as rows of an occurrence matrix $\mathbf{X}_w = [f_\ell(s_1, i_1); \dots; f_\ell(s_n, i_n)]$, and let $\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_m$ be its singular values. The maximum explainable variance is the fraction of total variance captured by the first principal component:
 
@@ -109,7 +111,7 @@ $$\text{MEV}^*_\ell(w) = \text{MEV}_\ell(w) - \text{Baseline}_{\text{MEV}}(f_\el
 
 Using the anisotropy-adjusted metrics ($\text{SelfSim}^*$, $\text{IntraSim}^*$, and $\text{MEV}^*$) across all layers of ELMo, BERT, and GPT-2:
 
-**Finding 1: anisotropy is everywhere.** In all hidden layers of all three models, $\text{Baseline}_{\text{cos}}(f_\ell)$ is clearly above 0 (the sole exception is ELMo's layer 0, which builds character-level vectors without context or position). Anisotropy generally increases with depth. In GPT-2 it sits around 0.6 in layers 2 to 8 and then climbs steeply; in the final layer, two random words have an average cosine similarity near 1. BERT also rises with depth, though its penultimate layer (layer 11) is noticeably more anisotropic than its final layer. Because hidden layers are almost always more anisotropic than layer 0, the paper suggests anisotropy is a by-product of contextualization itself.
+**Finding 1: anisotropy is everywhere.** In all hidden layers of all three models, $\text{Baseline}_{\text{cos}}(f_\ell)$ is clearly above 0 (the sole exception is ELMo's layer 0, which builds character-level vectors without context or position). Anisotropy generally increases with depth. In GPT-2 it sits around 0.6 in layers 2 to 8 and then climbs steeply; in the final layer, two random words have an average cosine similarity near 1. BERT also mostly rises with depth (its penultimate layer is noticeably more anisotropic than its final layer). Because hidden layers are almost always more anisotropic than layer 0, the paper suggests anisotropy is a by-product of contextualization itself.
 
 **Finding 2: upper layers are more context-specific (especially for stopwords).** Adjusted self-similarity ($\text{SelfSim}^*$) drops steadily as layer depth increases across all three models, meaning upper layers produce representations that are much more specific to their context (with GPT-2's final layer reaching near-zero $\text{SelfSim}^*$). Surprisingly, **stopwords** such as *the*, *of*, and *to* have the lowest self-similarity of all words, even though they are not polysemous. This rules out the idea that models merely assign each word one of a finite number of dictionary "sense" vectors; instead, the sheer variety of contexts a word appears in drives the variation in its representations.
 
@@ -196,86 +198,6 @@ $k$ is a hyperparameter. Across most semantic similarity benchmarks evaluated by
 ### What it costs
 
 You need $\boldsymbol{\mu}$ ($1\times d$) and $\boldsymbol{\Sigma}$ ($d\times d$) from a representative corpus of $N$ vectors, a one-time computation of $O(N\cdot d^2)$. Both can be accumulated incrementally in a single streaming pass (without storing the vectors); the memory needed is $O(d^2)$ (does not grow with $N$). At query time whitening is one matrix multiply per vector.
-
-## Try it: a NumPy demo
-
-Synthetic data (our own), designed to be anisotropic: a large shared offset, three huge-variance directions that carry no topic information, and four "topics" hidden in small differences. We measure the average random-pair cosine and a retrieval-style score: for each vector, what fraction of its 10 nearest neighbours (by cosine) share its topic (P@10).
-
-```python
-import numpy as np
-
-rng = np.random.default_rng(0)
-d, n_topics, per_topic = 64, 4, 250
-
-# --- synthetic "anisotropic" embeddings -------------------------------------
-# (1) a big shared offset: every vector leans the same way
-common = rng.normal(size=d)
-common *= 6.0 / np.linalg.norm(common)
-# (2) three non-semantic directions with huge variance, the rest tiny
-scales = np.concatenate([[4.0, 3.0, 2.0], np.full(d - 3, 0.15)])
-# (3) the "semantics": topic centres, small in every direction
-centres = rng.normal(size=(n_topics, d)) * 0.3
-topic = np.repeat(np.arange(n_topics), per_topic)
-X = common + centres[topic] + rng.normal(size=(len(topic), d)) * scales
-
-def unit(A):
-    return A / np.linalg.norm(A, axis=1, keepdims=True)
-
-def mean_cosine(A):
-    """Average cosine over all pairs of distinct rows."""
-    S = unit(A) @ unit(A).T
-    n = len(A)
-    return float((S.sum() - n) / (n * (n - 1)))
-
-def precision_at_10(Z):
-    """Of each vector's 10 nearest neighbours (cosine), what fraction share its topic?"""
-    S = unit(Z) @ unit(Z).T
-    np.fill_diagonal(S, -np.inf)
-    nn = np.argsort(-S, axis=1)[:, :10]
-    return float((topic[nn] == topic[:, None]).mean())
-
-def fit_whitening(X, k=None):
-    """Su et al. notation (row vectors): x_tilde = (x - mu) @ W, with W = U Lambda^{-1/2}."""
-    mu = X.mean(axis=0)
-    Xc = X - mu
-    cov = Xc.T @ Xc / len(X)             # Sigma = (1/N) sum (x-mu)^T (x-mu)
-    U, lam, _ = np.linalg.svd(cov)       # Sigma = U diag(lam) U^T, lam sorted descending
-    W = U / np.sqrt(lam)                 # scale column j of U by 1 / sqrt(lam_j)
-    return mu, (W if k is None else W[:, :k])
-
-mu, W = fit_whitening(X)
-Xw = (X - mu) @ W
-
-print(f"mean cosine, random pairs:  raw {mean_cosine(X):.3f} | whitened {mean_cosine(Xw):.3f}")
-print(f"max |Cov(whitened) - I|:    {np.abs(np.cov(Xw, rowvar=False, bias=True) - np.eye(d)).max():.1e}")
-print()
-print(f"P@10 raw            {precision_at_10(X):.3f}")
-print(f"P@10 centred only   {precision_at_10(X - mu):.3f}")
-for k in (4, 8, 16, 32, 64):
-    mu_k, W_k = fit_whitening(X, k)
-    print(f"P@10 whitening-{k:<3}  {precision_at_10((X - mu_k) @ W_k):.3f}")
-```
-
-Output:
-
-```text
-mean cosine, random pairs:  raw 0.539 | whitened -0.001
-max |Cov(whitened) - I|:    6.2e-15
-
-P@10 raw            0.968
-P@10 centred only   0.975
-P@10 whitening-4    0.707
-P@10 whitening-8    1.000
-P@10 whitening-16   0.954
-P@10 whitening-32   0.744
-P@10 whitening-64   0.563
-```
-
-What to notice:
-
-- The average random-pair cosine goes from 0.539 to about 0: isotropy restored, and the covariance of the whitened data is the identity to numerical precision.
-- On this toy data, the raw ranking is already good (P@10 0.968). Anisotropy does not automatically break retrieval; this matches the point made above.
-- **Full whitening ($k=64$) made P@10 worse (0.563).** Dividing by $\sqrt{\lambda_j}$ blows up the directions with almost no variance, which here are mostly noise. Truncating to a small $k$ fixed it (1.000 at $k=8$), and the best $k$ is data-dependent. This is the same effect the paper's $k$-sweep plots.
 
 ## Alternatives
 

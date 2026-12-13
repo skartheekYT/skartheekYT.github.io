@@ -9,7 +9,7 @@ draft: false
 
 This page backs up [Part 9](index.qmd). It re-derives two results from the RoFormer paper (Su et al., 2021, Sections 3.4.1 and 3.4.3) and spells out which steps are forced and which are choices.
 
-## 1. Setting up the 2D problem
+## Setting up the 2D problem
 
 Identify a 2D vector $(a,b)\in\mathbb{R}^2$ with the complex number $a+\mathrm{i}b$. For complex $u,v$ the usual dot product of the corresponding 2D vectors is $\mathrm{Re}(u\bar v)$, where $\bar v$ is the complex conjugate.
 
@@ -34,7 +34,7 @@ $$
 \alpha_q(x_m,0) = \varphi_q, \qquad \alpha_k(x_n,0) = \varphi_k \tag{2}
 $$
 
-## 2. Solving it
+## Solving it
 
 Set $m=n$. Then $m-n=0$, so the right-hand sides of (1) no longer depend on the position:
 
@@ -75,7 +75,7 @@ Multiplying by $e^{\mathrm{i}m\theta}$ is a rotation by $m\theta$, which is the 
 
 **What was assumed.** This is *a* solution, not the only one: it relies on the initial condition, on the stronger complex form of the relative-only requirement, and on the choice of position-independent radii. In $d$ dimensions the paper applies the 2D solution to each of the $d/2$ pairs separately and picks the frequencies $\theta_i=10000^{-2i/d}$ following the sinusoidal encoding. That choice is motivated by tradition and by the decay property below, not derived from the requirement.
 
-## 3. The long-term decay bound
+## The long-term decay bound
 
 In $d$ dimensions, group the entries of $q=W_qx_m$ and $k=W_kx_n$ into $d/2$ complex pairs $q_i,k_i\in\mathbb{C}$ ($i=0,\dots,d/2-1$). With $\Delta=m-n$, the RoPE score is
 
@@ -101,7 +101,7 @@ $$
 
 So the score is bounded by (how much the pair products $h_i$ vary from pair to pair) times $\sum_j|S_j|$. The first factor depends on the particular $q$ and $k$. The second depends only on the distance $\Delta$ and the frequencies. The paper's claim is that the average $\frac{2}{d}\sum_j|S_j|$ shrinks as $|\Delta|$ grows when $\theta_i=10000^{-2i/d}$, and it shows this in a plot.
 
-### 3.1 Why the Bound Shrinks with Distance
+### Why the Bound Shrinks with Distance
 
 At $\Delta=0$, all terms $e^{\mathrm{i}\Delta\theta_i}$ equal $1$. This means the partial sums are simply $|S_j|=j$, and their average across all dimensions is exactly $(d/2+1)/2$. 
 
@@ -115,7 +115,7 @@ Here is our plot of the average for $d=128$:
 
 ![Average partial-sum magnitude versus relative distance. It falls from $32.5$ at $\Delta=0$ to between about $6.4$ and $11.6$ over the range $100\le\Delta\le 256$, oscillating as it goes.](decay-bound.svg)
 
-### 3.2 Caveats and What the Bound Actually Means
+### Caveats and What the Bound Actually Means
 
 This result describes a trend in an upper bound, not a strict guarantee about actual attention scores. When interpreting this decay, keep three limitations in mind:
 
@@ -123,7 +123,7 @@ This result describes a trend in an upper bound, not a strict guarantee about ac
 - **The plateau never reaches zero.** Like the plot showed, the distance term drops from $32.5$ down to a floor of roughly $6.4$ to $11.6$, and then just oscillates. Because the bound never asymptotes to $0$, RoPE inherently cannot force distant tokens to have a zero attention score. It only applies a mild, structural suppression.
 - **Trained models can concentrate energy in the slow pairs.** Because different dimension pairs rotate at vastly different speeds, a trained model can bypass the decay entirely by routing long-range information into the slowest-rotating dimensions.
 
-### 3.3 How Models Bypass Decay: Concentrating Energy in Slow Pairs
+### How Models Bypass Decay: Concentrating Energy in Slow Pairs
 
 To see how a model circumvents the decay bound in practice, look at how the full $d$-dimensional dot product is assembled from individual 2D pairs. 
 
@@ -145,7 +145,7 @@ Because $\theta_i$ decays exponentially with $i$, the early pairs and late pairs
 - **Fast pairs (small $i$):** Pair $i=0$ has $\theta_0 = 1\text{ rad/token}$ ($\approx 57.3^\circ\text{/token}$), completing a full rotation every $\lambda_0 = 2\pi \approx 6.28$ tokens. Over long distances like $\Delta = 2000$, $\cos(\Delta\theta_0)$ oscillates wildly between $+1$ and $-1$, turning the pair's contribution into high-frequency noise.
 - **Slow pairs (large $i$):** A late pair with a wavelength of $\lambda_i = 60,000$ tokens has $\theta_i = 2\pi / 60,000$. Even across a distance of $\Delta = 2000$ tokens, the vector rotates by only $\Delta\theta_i = \pi/15\text{ rad} = 12^\circ$. Since $\cos(12^\circ) \approx 0.978$, nearly $98\%$ of the aligned dot product survives intact.
 
-#### 3.3.1 A Concrete $d=4$ Example
+#### A Concrete $d=4$ Example
 
 Suppose $d=4$, giving just two pairs: Pair $0$ (fast) and Pair $1$ (slow, with $\Delta\theta_1 = 12^\circ$ at $\Delta = 2000$). Suppose a pronoun at position $m=2000$ needs to attend strongly to a noun at $n=0$ ($\Delta = 2000$), and the content projections are perfectly aligned in both pairs ($\psi_0 = \psi_1 = 0$).
 

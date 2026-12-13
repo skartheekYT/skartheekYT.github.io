@@ -14,7 +14,7 @@ A language model never sees text. It sees a sequence of integers. The component 
 
 This article covers the one idea behind almost every modern tokenizer, **subword tokenization**, with Byte-Pair Encoding (BPE) as the main example. After that, we look at its cousins (WordPiece, Unigram), the byte-level trick that removes "unknown" tokens, and the special tokens that structure chat prompts.
 
-## 1. Why not characters, and why not words?
+## Why not characters, and why not words?
 
 Pick a granularity for the pieces ("tokens") the model reads. There are three obvious options, and two of them fail in opposite directions.
 
@@ -34,7 +34,7 @@ Sennrich et al. (2016) measured this trade-off on a German training corpus of ab
 
 Characters make the text 5.5× longer, which for a transformer means roughly $5.5^2 \approx 30\times$ more attention work. Words need a vocabulary 28× bigger than BPE's. BPE sits in the middle: it turns the same text into only about 12% more tokens than word-level splitting (112M vs 100M), with a vocabulary small enough to fit in an embedding table.
 
-## 2. Byte-Pair Encoding (BPE)
+## Byte-Pair Encoding (BPE)
 
 BPE comes from data compression (Gage, 1994): repeatedly replace the most frequent pair of adjacent bytes with a new, unused byte. Sennrich et al. adapted it to words: repeatedly merge the most frequent pair of adjacent symbols into one new symbol.
 
@@ -99,19 +99,23 @@ Two details from the original paper:
 - Merges never cross word boundaries, so the algorithm runs on a word-frequency dictionary, which is much faster than scanning raw text.
 - Sennrich et al. added a special end-of-word symbol to each word so the original spacing can be restored after translation. Other tokenizers use other conventions (a leading-space marker, or a continuation marker such as `##`), but the goal is the same: be able to reconstruct the text exactly.
 
-## 3. When characters themselves are unknown
+## When characters themselves are unknown
 
 Try `mug` with our merges. The letter `m` was never in the corpus, so it is not in the base vocabulary, and the tokenizer can only emit `<unk>` for it. The original paper notes this limitation: the only symbols unknown at test time are unseen characters, or symbols whose every occurrence in the training text was merged into larger ones. 
 
 The second case is a bit subtle. A symbol can stay in the merge list but vanish from the segmented training text. We see this exact behavior in our toy corpus. After five merges the segmented corpus is `hug` ×10, `pug` ×5, `pun` ×12, `b un` ×4, `hug s` ×5. The symbol `ug` is still in the merge list (it was merge 1), so it counts towards the vocabulary size. But in the segmented text it never stands alone: every `ug` now sits inside `hug` or `pug`. A network trained on this text gets no training examples for `ug` by itself. Yet a new word like `bug` is split by replaying the merges into `b` + `ug`, which hands the network a symbol it has never seen on its own. In practice the paper left such infrequent subword units out of the network’s vocabulary, so such a symbol is simply unknown to the model. The paper’s own example is `safeguar`, which only ever occurred inside `safeguard`. The authors saw no such cases at test time, and note they could be fixed by undoing specific merges.
 
+## Byte-level BPE and byte fallback
+
 Unicode contains well over a hundred thousand characters, so a base vocabulary of "every character" is large and still incomplete. **Byte-level BPE** fixes this by starting from bytes instead of characters. Every string, in any script, is a sequence of UTF-8 bytes, so a base vocabulary of just 256 entries can encode anything and unknown tokens become impossible. GPT-2 popularised this: its vocabulary of 50,257 entries is 256 byte tokens, 50,000 learned merges and one special end-of-text token.
 
 The cost is that non-Latin text starts out longer. In UTF-8, `é` takes 2 bytes, an emoji 4 bytes, and the Hindi word `नमस्ते` (6 characters) takes 18 bytes. Until merges cover those byte patterns, such text costs many more tokens than English.
 
-A related fix is *byte fallback* in SentencePiece-style tokenizers: keep a normal character vocabulary, and decompose rare characters into byte tokens only when needed.
+In reality, rather than adding every single Unicode character seen in the training data, tokenizers typically build their base character vocabulary using a *character coverage threshold* (for example, keeping only the most frequent characters that account for 99.95% of the corpus). Common letters and punctuation easily make the cut, while rare symbols (`🚀`, `🐉`, `௵`) are intentionally excluded so the vocabulary doesn't bloat to 100,000+ entries just for characters seen once or twice.
 
-## 4. The cousins: WordPiece and Unigram
+A related fix to all this is *byte fallback* in SentencePiece-style tokenizers: keep that normal character vocabulary alongside 256 dedicated byte tokens, and decompose rare characters into those bytes only when needed. Unlike an `<unk>` token, which permanently erases the original character, decomposing into raw UTF-8 bytes is reversible (the tokenizer can reconstruct the exact character back when detokenizing). In theory, you might worry that those fallback byte tokens would never be seen during training; in practice, messy web-scale corpora always contain enough stray symbols for all 256 byte embeddings to get updated during pretraining rather than staying random.
+
+## The cousins: WordPiece and Unigram
 
 BPE is not the only way to choose a subword vocabulary. Two others are also worth knowing atleast at the intuition level.
 
@@ -146,7 +150,7 @@ Rough map of who uses what (as publicly documented):
 | WordPiece | BERT and its relatives |
 | SentencePiece Unigram | T5, XLNet |
 
-## 5. Practical consequences
+## Practical consequences
 
 **Vocabulary size is a trade-off, not a constant.** A larger vocabulary shortens sequences (cheaper, more text fits in context because it possesses specific tokens for many whole words) but makes the embedding table and output layer bigger and gives rare tokens fewer training examples. Real systems range from about 30K (BERT) to 128K (Llama 3) and beyond. Sennrich et al. themselves describe their choice of vocabulary size as "somewhat arbitrary".
 
@@ -160,7 +164,7 @@ The minimum is $f = 1$, meaning every word is a single token. Higher is worse: m
 
 **Code.** Indentation and repeated whitespace can burn many tokens unless the vocabulary contains merged whitespace pieces. Code-heavy training data usually leads to those being learned.
 
-## 6. Special tokens and chat templates
+## Special tokens and chat templates
 
 Some vocabulary entries are not learned from text. **Special tokens** are reserved symbols that carry *structure*, not language. They must stay atomic: the tokenizer must never split them into characters.
 
@@ -205,7 +209,7 @@ prompt = chat_tok.apply_chat_template(
 print(prompt)                                       # shows the model's real markers
 ```
 
-## 7. Common pitfalls
+## Common pitfalls
 
 - **Tokens are not words.** English averages a bit over one token per word, but the ratio varies a lot by language and domain. Estimate cost and context use in tokens, never in words.
 - **The tokenizer belongs to the model.** IDs only mean something to the vocabulary and embedding table they were trained with. Swapping tokenizers without retraining breaks the model silently.

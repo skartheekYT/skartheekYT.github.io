@@ -1,7 +1,7 @@
 ---
 title: "From Token IDs to Vectors: How LLMs Embed Text"
 description: "What the embedding layer actually is, where its vectors come from, how weight tying works, and why the geometry of embeddings matters."
-date: "2026-11-01"
+date: "2026-12-01"
 draft: false
 series: "Foundations of LLMs"
 part: 2
@@ -22,7 +22,7 @@ The classic fix is **one-hot encoding**: for a vocabulary of size $|V|$, token $
 - It is huge and almost entirely zeros (for $|V| = 128{,}000$, one token is a 128,000-dimensional vector).
 - Every pair of distinct tokens is exactly equally far apart (there is no geometry). "king" is no closer to "queen" than to "bicycle", so the encoding carries no notion of similarity.
 
-An **embedding** replaces this with a short, dense, *learned* vector, typically a few thousand numbers, where similarity can be expressed by geometry.
+An **embedding** replaces this with a short, dense, learned vector, typically a few thousand numbers, where similarity can be expressed by geometry.
 
 ## The embedding table
 
@@ -113,10 +113,12 @@ How much does context change them? Ethayarajh (2019) measured this for ELMo, BER
 
 There is a significant structural challenge in using these vectors for similarity search, clustering, or recommendation. If vectors were spread evenly over all directions (**isotropic**), two totally unrelated vectors would have cosine similarity about 0. Ethayarajh found that in practice, contextualized representations are **anisotropic**: they sit in a **narrow cone**, so random pairs already have a high cosine similarity. The anisotropy in GPT-2's final layer is so extreme that any two random words have an almost perfect cosine similarity on average.
 
+::: {style="text-align: center;"}
 ```{mermaid}
 flowchart LR
     A["<b>Anisotropic</b><br/><small>• vectors in a narrow cone<br/>• random pair: cos ≈ 1</small>"] -- "whitening" --> B["<b>Isotropic</b><br/><small>• directions spread evenly<br/>• random pair: cos ≈ 0</small>"]
 ```
+:::
 
 A common post-processing fix is **whitening**: shift the vectors so their mean is zero, then rotate and rescale so every direction has the same spread. In the notation of Su et al. (2021), with $\mathbf{x}$ an embedding, $\boldsymbol{\mu}$ the mean embedding over a corpus, and $\mathbf{W}$ a matrix computed from the corpus covariance:
 
@@ -124,46 +126,15 @@ $$
 \tilde{\mathbf{x}} = (\mathbf{x} - \boldsymbol{\mu})\,\mathbf{W}
 $$
 
-Keeping only the first $k$ columns of $\mathbf{W}$ also shrinks the vectors, which speeds up retrieval. In their experiments on sentence embeddings from BERT (whitening statistics fitted on the unlabeled evaluation sentences), this improved similarity scores on several benchmarks, for example STS-B Spearman correlation 59.04 → 71.34 for BERT-base, and a 768 → 256 dimension cut scored about the same (71.43). Gains are not uniform across datasets; the deep-dive article shows where it did not help.
+Keeping only the first $k$ columns of $\mathbf{W}$ also shrinks the vectors, which speeds up retrieval. 
 
-To dive deeper, see the next article, [Anisotropy and Whitening](../03-anisotropy-whitening/index.qmd). It covers how isotropy is measured, what Ethayarajh's experiments show, the derivation of $\mathbf{W}$, the dimensionality-reduction trade-off, and a runnable demo.
+In their experiments on sentence embeddings from BERT (whitening statistics fitted on the unlabeled evaluation sentences), this improved similarity scores on several benchmarks, for example STS-B Spearman correlation 59.04 → 71.34 for BERT-base, and a 768 → 256 dimension cut scored about the same (71.43). Gains are not uniform across datasets; the deep-dive article shows where it did not help.
 
-## Code: lookup, one-hot equivalence, weight tying
-
-This is a small PyTorch sketch (our own) showing the three ideas above.
-
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-V, d = 1000, 16                      # tiny vocabulary and dimension
-emb = nn.Embedding(V, d)             # E: a learned (V x d) parameter matrix
-
-ids = torch.tensor([3, 17, 3])       # a "sentence" of token IDs
-H0 = emb(ids)                        # lookup -> shape (3, d)
-
-# Lookup == one-hot @ E
-one_hot = F.one_hot(ids, num_classes=V).float()   # (3, V)
-assert torch.allclose(H0, one_hot @ emb.weight, atol=1e-6)
-
-# Weight tying: the output head reuses E, so logits = h @ E^T
-head = nn.Linear(d, V, bias=False)
-head.weight = emb.weight             # same Parameter object: shared, not copied
-h_final = torch.randn(3, d)          # stand-in for the final hidden states
-logits = head(h_final)               # (3, V), equals h_final @ emb.weight.T
-
-print(sum(p.numel() for p in {id(p): p for p in
-          list(emb.parameters()) + list(head.parameters())}.values()))
-# prints V*d = 16000, not 2*V*d, because the matrix is shared
-
-cos = F.cosine_similarity(emb.weight[3], emb.weight[17], dim=0)
-print(float(cos))                    # random-init rows: near 0 until trained
-```
+To dive deeper, see the next article, [Anisotropy and Whitening](../03-anisotropy-whitening/index.qmd). It covers how isotropy is measured, what Ethayarajh's experiments show, the derivation of $\mathbf{W}$, and the dimensionality-reduction trade-off.
 
 ## Common pitfalls
 
-- **Treating the table as "meaning".** It is one context-free vector per *token*, and tokens are often sub-words, not words. Contextual meaning lives in the later layers.
+- **Treating the table as "meaning".** It is one context-free vector per token, and tokens are often sub-words, not words. Contextual meaning lives in the later layers.
 - **Rare tokens.** Rows for tokens seen rarely get only few updates during training, so their vectors can be poorly trained.
 - **Weight tying and parameter counts.** Tying shares one matrix between input and output; check whether a model ties before comparing parameter counts.
 - **Trusting raw cosine similarity from a pretrained model.** High baseline similarity between unrelated items is a known effect (as seen above). Check the baseline on your own data, and consider post-processing or an embedding model trained for similarity.

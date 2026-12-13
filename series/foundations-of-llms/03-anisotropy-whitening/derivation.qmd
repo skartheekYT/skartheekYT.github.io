@@ -1,7 +1,7 @@
 ---
 title: "Companion: Deriving the Whitening Matrix"
 description: "Step-by-step derivation of the Whitening Matrix (W), the Whitening-k truncation, and exact streaming updates for the mean and covariance."
-date: "2026-11-01"
+date: "2026-12-04"
 draft: false
 series: "Foundations of LLMs"
 companion: true

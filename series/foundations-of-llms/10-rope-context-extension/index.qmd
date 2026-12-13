@@ -9,7 +9,7 @@ draft: false
 
 A model trained on 4,096-token sequences is asked to read 32,000 tokens. [Part 9](../09-rope-rotary-position-embedding/index.qmd) showed that RoPE is *relative*, so you might hope this just works. It does not. This article explains why, and walks through the main fixes: position interpolation (PI), NTK-aware scaling, dynamic scaling, NTK-by-parts and YaRN. It then covers what else a long-context model needs, and why a big context window does not guarantee the model uses it well.
 
-## 1. Why plain RoPE fails beyond the training length
+## Why plain RoPE fails beyond the training length
 
 Recall from Part 9 that pair $i$ of a query or key is rotated by $m\theta_i$ at position $m$, with $\theta_i = 10000^{-2i/d}$ and $i=0,\dots,d/2-1$. Its **wavelength** is $\lambda_i = 2\pi/\theta_i$, the number of tokens per full turn. Let $L$ be the training length.
 
@@ -22,7 +22,7 @@ Notation used below: $L$ is the training length, $L'>L$ the target length, and $
 
 ![RoPE wavelength of each pair for $d=128$, $s=8$, $L=4096$, under different scaling methods (our own computation). Where a method equals PI the curves coincide.](wavelengths.svg)
 
-## 2. The methods
+## The methods
 
 ```{mermaid}
 flowchart LR
@@ -107,7 +107,7 @@ Reported results: state-of-the-art context extension after fine-tuning on less t
 | NTK-by-parts | per-pair blend of $\theta_i$ and $\theta_i/s$ | helps | needs $\alpha,\beta$ |
 | YaRN | NTK-by-parts plus attention scale | small amount | scale $0.1\ln s+1$ tuned on LLaMA-family models |
 
-## 3. Code
+## Code
 
 ```python
 import numpy as np
@@ -143,7 +143,7 @@ print("pairs that never complete a turn in L:", int((orig > L).sum()), "of", d /
 
 To use any of these, pass the modified frequencies to the RoPE function from Part 9 (replace `rope_freqs(d, base)` by the modified array) and, for YaRN, multiply the rotated $q$ and $k$ by `yarn_scale(s)`.
 
-## 4. What else a long-context model needs
+## What else a long-context model needs
 
 **Continued training on long data.** Adjusting the angles only makes long positions *legal*. The model still has to learn to use them. The Llama 3 report describes raising the RoPE base frequency to 500,000 and a long-context pre-training stage that increased the context in six stages from 8K to 128K tokens, using about 800B tokens. Fine-tuning recipes such as PI and YaRN are far lighter (hundreds to about a thousand steps) but are working from an already-trained model.
 
@@ -151,7 +151,7 @@ To use any of these, pass the modified frequencies to the RoPE function from Par
 
 **Systems techniques (intuition only).** *Ring Attention* (Liu et al., 2023) splits a very long sequence into blocks spread across devices arranged in a ring; each device keeps its block of queries and passes key-value blocks around the ring while computing attention against each block it receives, overlapping communication with compute. This makes memory per device scale with the block size rather than the full sequence and computes *exact* attention. *Hybrid architectures* use cheap local (sliding-window) attention in most layers and full attention only in some, so most of the compute scales with the window size instead of the sequence length.
 
-## 5. Long context is not long-context use
+## Long context is not long-context use
 
 A model that accepts 1M tokens does not necessarily use all of them. The "lost in the middle" study (Liu et al., 2023) placed the relevant passage at different positions in long inputs and found accuracy highest when it sat at the beginning or the end of the context and lowest when it was in the middle. Using long contexts well takes both positional machinery that keeps working at long range *and* training on tasks that reward retrieving from far away.
 
