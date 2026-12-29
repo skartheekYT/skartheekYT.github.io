@@ -1,20 +1,20 @@
 ---
 title: "Masks, Cross-Attention and the Original Transformer"
 subtitle: "How the encoder-decoder design works, and what decoder-only LLMs kept"
-date: "2026-11-07"
+date: "2026-12-07"
 series: "Foundations of LLMs"
 part: 5
 draft: false
 description: "The causal mask, teacher forcing and the right shift, cross-attention, and how the original encoder-decoder Transformer became the decoder-only architecture behind modern LLMs."
 ---
 
-This is Part 5, the second of four articles on attention. [Part 4](../04-attention-scaled-dot-product/index.qmd) built scaled dot-product attention:
+This is the second article on attention. The [first one](../04-attention-scaled-dot-product/index.qmd) built scaled dot-product attention:
 
 $$
 \text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
 $$
 
-Here we use it in three ways, following the original Transformer paper (Vaswani et al., 2017): bidirectional self-attention, *masked* self-attention, and *cross-attention*. Then we see which parts modern LLMs kept.
+Here we use it in three ways, following the original Transformer paper (Vaswani et al., 2017): bidirectional self-attention, masked self-attention, and cross-attention. Then we see which parts modern LLMs kept.
 
 ## The original job: translation
 
@@ -30,14 +30,16 @@ A few facts from the paper that the figure encodes (Vaswani et al., 2017):
 - Both stacks have $N = 6$ identical layers, and every sub-layer and embedding outputs vectors of size $d_\text{model} = 512$.
 - Each sub-layer is wrapped as $\text{LayerNorm}(x + \text{Sublayer}(x))$: add the sub-layer's input back (a *residual connection*), then normalize.
 - An encoder layer has two sub-layers: self-attention and a feed-forward network.
-- A decoder layer has three: *masked* self-attention, cross-attention over the encoder output, and a feed-forward network.
+- A decoder layer has three sub-layers: masked self-attention, cross-attention over the encoder output, and a feed-forward network.
 - The input embeddings get *positional encodings* added, because attention alone has no sense of order. That is the topic of a later article.
 
-## The encoder: every token sees every token
+## The encoder
 
-In encoder self-attention, queries, keys and values all come from the previous layer's output, and each position can attend to *all* positions. No mask is applied, so information flows in both directions. If you translate "the bank of the river", the encoder's vector for "bank" can use "river", which comes later in the sentence.
+In encoder self-attention, queries, keys and values all come from the previous layer's output, and each position can attend to all positions. No mask is applied, so information flows in both directions (bidirectional). If you translate "the bank of the river", the encoder's vector for "bank" can use "river", which comes later in the sentence.
 
-## The decoder, part 1: the causal mask
+## The decoder
+
+### Part 1: The causal mask
 
 The decoder produces the output one token at a time, and token $t$ may depend only on tokens before it. If the decoder could peek at the answer while predicting it, training would be trivial and useless.
 
@@ -49,7 +51,7 @@ $$
 M_{ij} = \begin{cases} 0 & \text{if } j \le i \quad(\text{allowed}) \\ -\infty & \text{if } j > i \quad(\text{future token}) \end{cases}
 $$
 
-Here $i$ is the query position (the row) and $j$ is the key position (the column). The paper describes this as setting to $-\infty$ the softmax inputs that correspond to illegal connections (Vaswani et al., 2017). A concrete 4-token example, with scores that are already scaled:
+Here $i$ is the query position (the row) and $j$ is the key position (the column). An example with 4 tokens:
 
 $$
 S = \begin{pmatrix} 2&1&0&1\\ 0&2&1&0\\ 1&0&2&1\\ 0&1&1&2 \end{pmatrix}
@@ -63,39 +65,11 @@ $$
 
 Row $i$ is a proper probability distribution over positions $1, \dots, i$ only. The result is a *lower-triangular* attention matrix.
 
-**Why $-\infty$ and not 0?** Adding 0 changes nothing: the score stays what it was, and the token still gets weight. In the example above, without the mask the first token would put $0.197 + 0.072 + 0.197 = 47\%$ of its attention on tokens 2, 3 and 4. Since softmax computes $e^{s}$, a score of $-\infty$ gives $e^{-\infty} = 0$ exactly, and the remaining weights renormalize to sum to 1.
+### Part 2: Teacher forcing and the right shift
 
-```{mermaid}
-flowchart LR
-  A["<b>Scores</b><br/>S = QKᵀ/√d_k (n×n)"] --> B["<b>Add mask</b><br/>S + M<br/>M = −∞ above the diagonal"]
-  B --> C["<b>Softmax per row</b><br/>future weights become exactly 0"]
-  C --> D["<b>Weighted sum</b><br/>O = A·V"]
-```
+During **training**, we already know the full target sentence. Instead of generating token by token, we populate every decoder input position with the **true** previous token upfront (a practice called **teacher forcing**), rather than waiting for the model's own predictions. As a result, every position always receives the correct past tokens, even if the model gets an earlier prediction wrong. Because row 2 does not depend on what the model guesses at row 1, we can stack all $n$ positions into a single input matrix $X \in \mathbb{R}^{n \times d}$ and run the entire target in one parallel forward pass. The causal mask is applied at **every layer** so that each position still behaves as if it were generating step by step. At the end of the stack, all $n$ rows are projected to logits in parallel, and we compute and average the cross-entropy loss across all $n$ positions ($n$ rows) to perform a single backward pass and weight update.
 
-```python
-import numpy as np
-
-def softmax(z, axis=-1):
-    z = z - z.max(axis=axis, keepdims=True)
-    e = np.exp(z)
-    return e / e.sum(axis=axis, keepdims=True)
-
-def causal_mask(n):
-    # 0 on and below the diagonal, -inf above it
-    return np.triu(np.full((n, n), -np.inf), k=1)
-
-def masked_attention(Q, K, V):
-    n, d_k = Q.shape
-    scores = Q @ K.T / np.sqrt(d_k) + causal_mask(n)   # add the mask BEFORE softmax
-    weights = softmax(scores)
-    return weights @ V, weights
-```
-
-## The decoder, part 2: teacher forcing and the right shift
-
-During **training**, we already know the full target sentence. Instead of generating token by token, the decoder processes the *entire* target in one parallel pass, and the causal mask ensures every position still behaves as if it were generating step by step. Feeding the true previous tokens (rather than the model's own predictions) is called **teacher forcing**. It is what makes training parallel and fast.
-
-There is a subtlety. The mask allows $j \le i$, which *includes the diagonal*: position $i$ may look at itself. If the decoder input at position $i$ were the very token $y_i$ it is supposed to predict, it could simply copy it. The paper's fix is to **offset the output embeddings by one position** (the "outputs, shifted right" at the bottom of the figure). Together, the mask and the shift guarantee that the prediction at position $i$ depends only on known outputs at positions less than $i$ (Vaswani et al., 2017).
+There is a subtlety. The mask allows $j \le i$, which includes the diagonal: position $i$ may look at itself. If the decoder input at position $i$ were the very token $y_i$ it is supposed to predict, it could simply copy it. The paper's fix is to **offset the output embeddings by one position** (the "outputs, shifted right"). In practice, this simply means prepending a `<bos>` token to the start of the target sequence pushing every word one slot to the right. Together, the mask and the shift guarantee that the prediction at position $i$ depends only on known outputs at positions less than $i$ (Vaswani et al., 2017).
 
 ```python
 tokens = ["<bos>", "Los", "gatos", "duermen", "<eos>"]
@@ -110,11 +84,30 @@ decoder_target = tokens[1:]    # Los gatos duermen <eos>
 | 3 | gatos | `<bos>`, Los, gatos | duermen |
 | 4 | duermen | `<bos>`, Los, gatos, duermen | `<eos>` |
 
-Read the table row by row: the **mask** hides everything to the right, and the **shift** makes sure the token at position $t$ is the *previous* target, not the one being predicted.
+Read the table row by row: the **mask** hides everything to the right, and the **shift** makes sure the token at position $t$ is the previous target, not the one being predicted.
 
-At **inference** there is no known target. The model generates one token, appends it to the input, and repeats, so the mask is implicit in the process. (During the first pass over a long prompt, all prompt tokens are processed in parallel, so the causal mask is still needed there.) One consequence of teacher forcing is that the model is trained on true prefixes but run on its own outputs; this train/test mismatch is often called *exposure bias*.
+At **inference**, there is no known target, so generation runs in two phases:
 
-## The decoder, part 3: cross-attention
+* **Prefill (the first pass over the prompt, in decoder-only models):** Given a prompt of length $m$ (such as `<bos> Los gatos`), all $m$ tokens are already known. Instead of feeding them in one by one, the model passes the entire $m \times d$ matrix through the stack in parallel, just like during training, and computes final logits only from position $m$ (`gatos`). The **causal mask stays on at every layer**. 
+* **Decode (token-by-token generation):** After prefill, the model passes only the single newly predicted token (a $1 \times d$ row, rather than a full $(m+1) \times d$ matrix) through the stack. At each layer, it appends its corresponding new Key and Value to the KV cache and attends over all $m+1$ Keys and Values, then repeats for the next token. Because no earlier rows are recomputed and future tokens do not exist yet, causality is implicit and no mask is needed.
+
+::: {.callout-note collapse="true"}
+## Why prefill passes all $m$ rows through the stack
+
+During prefill, we only care about predicting the next token after position $m$ (for example, after `gatos` in `<bos> Los gatos`). It is tempting to think we could just compute row $m$ and skip rows $1, \dots, m - 1$.
+
+In a multi-layer transformer, that does not work because every layer reads the output of the layer directly beneath it, not the raw input embeddings. Let $H^{(0)} = X \in \mathbb{R}^{m \times d}$ be the prompt embedding matrix and $H^{(\ell)} \in \mathbb{R}^{m \times d}$ be the output of layer $\ell$, for $\ell = 1, \dots, L$:
+
+* At **layer 1**, row $m$ attends to the raw input embeddings $h_1^{(0)}, \dots, h_m^{(0)}$.
+* At **layer 2**, row $m$ no longer looks at the raw inputs; it forms its query from $h_m^{(1)}$ and attends to the hidden states $h_1^{(1)}, \dots, h_m^{(1)}$ produced by layer 1.
+* At **any layer $\ell$**, computing $h_m^{(\ell)}$ requires all $m$ rows of $H^{(\ell-1)}$ to supply its keys and values.
+
+Because deeper layers depend on all preceding rows from the layer before, we must pass the entire $m \times d$ matrix through the stack once (keeping the causal mask on so those earlier hidden states match the distribution seen during training and does not attend to future tokens). Only after the final layer $L$ can we discard rows $1, \dots, m - 1$ and project $h_m^{(L)}$ alone to the vocabulary logits. Those computed rows are not wasted, either: their keys and values at every layer are saved into the KV cache so that the decode phase never has to recompute them.
+:::
+
+One consequence of teacher forcing is a train/test mismatch known as **exposure bias**. During training, the model is only ever exposed to flawless prefixes: even if it wrongly predicts `El` instead of `Los` at position 1, we penalize that error and still feed the true `Los` into position 2. At inference, there is no teacher to correct the slip. If the model outputs `El`, that token is fed right back in, pushing the model toward `El gato duerme` (or, in longer sequences, compounding small errors into drift and repetition).
+
+### Part 3: Cross-attention
 
 After masked self-attention, each decoder layer has a second attention sub-layer that lets the decoder "read" the source sentence. In **cross-attention**:
 
@@ -128,9 +121,9 @@ $$
 
 If the source has $n$ tokens and the target so far has $m$, then $Q_\text{dec} \in \mathbb{R}^{m \times d_k}$ and $K_\text{enc}, V_\text{enc} \in \mathbb{R}^{n \times d_k}$, so the score matrix is $m \times n$: one row per output position, one column per source token. It is rectangular, unlike self-attention's square matrix.
 
-For illustration: when a decoder is about to produce the Spanish word "gatos", we would expect cross-attention to put much of its weight on the source token "cats". That is the decoder dynamically deciding which part of the input matters for *this* output step.
+For illustration: when a decoder is about to produce the Spanish word "gatos", we would expect cross-attention to put much of its weight on the source token "cats". That is the decoder dynamically deciding which part of the input matters for this output step.
 
-The paper uses multi-head attention in exactly three ways (Vaswani et al., 2017):
+In summary, the paper uses attention in three ways (Vaswani et al., 2017):
 
 | Where | Queries from | Keys and values from | Mask |
 |---|---|---|---|
@@ -142,7 +135,7 @@ The paper uses multi-head attention in exactly three ways (Vaswani et al., 2017)
 
 Modern LLMs such as GPT-style models, Llama, Mistral and Qwen use only the decoder, with the encoder and the cross-attention sub-layer removed.
 
-![A decoder-only (GPT-style) block with the Pre-Norm layout used by most modern LLMs (drawn for this article).](decoder-only.svg){fig-alt="A stack of L blocks, each with LayerNorm, masked self-attention, residual addition, LayerNorm, feed-forward network and residual addition, followed by a final LayerNorm and a linear head."}
+![A decoder-only (GPT-style) block with the Pre-Norm layout used by most modern LLMs.](decoder-only.png){fig-alt="A stack of L blocks, each with LayerNorm, masked self-attention, residual addition, LayerNorm, feed-forward network and residual addition, followed by a final LayerNorm and a linear head."}
 
 What changes:
 
@@ -150,7 +143,9 @@ What changes:
 - **No cross-attention.** There is no separate source to read from. Everything the model knows about the input is in the same sequence it is extending.
 - **One objective.** Training is plain next-token prediction on text, with every position in a sequence providing a training signal.
 
-Commonly cited reasons for the shift are simplicity (one model, one loss), and that the pretraining objective matches how the model is used at generation time. These are explanations from later work and practice rather than claims of the original paper, and encoder-decoder models are still used, particularly for tasks with a clearly separate input and output such as translation and summarization. Cross-attention also lives on in multimodal models, where an image encoder can supply keys and values to a language decoder.
+Commonly cited reasons for the shift are simplicity (one model, one loss), and that the pretraining objective matches how the model is used at generation time. These are explanations from later work and practice rather than claims of the original paper.
+
+Encoder-decoder models are still used, particularly for tasks with a clearly separate input and output such as translation and summarization. Cross-attention also lives on in multimodal models, where an image encoder can supply keys and values to a language decoder.
 
 | Family | Attention pattern | Examples | Typical use |
 |---|---|---|---|
@@ -158,15 +153,11 @@ Commonly cited reasons for the shift are simplicity (one model, one loss), and t
 | Encoder-decoder | bidirectional encoder, causal decoder, cross-attention | original Transformer, T5 (Raffel et al., 2019), BART (Lewis et al., 2019) | translation, summarization |
 | Decoder-only | causal self-attention | GPT-style models, Llama, Mistral, Qwen | text generation, chat |
 
-A note on the two diagrams. The original design applies layer normalization *after* the residual addition (**Post-Norm**: $\text{LayerNorm}(x + \text{Sublayer}(x))$). Most modern decoder-only LLMs apply it *before* the sub-layer (**Pre-Norm**: $x + \text{Sublayer}(\text{LayerNorm}(x))$). Why that matters is the subject of a later article in this series.
+A note on the two diagrams. The original design applies layer normalization after the residual addition (**Post-Norm**: $\text{LayerNorm}(x + \text{Sublayer}(x))$). Most modern decoder-only LLMs apply it before the sub-layer (**Pre-Norm**: $x + \text{Sublayer}(\text{LayerNorm}(x))$). Why that matters is the subject of a later article in this series.
 
 ## Common pitfalls
 
-- **Adding the mask in the wrong place.** The mask is *added to the scores before softmax*. Multiplying the weights by 0 *after* softmax leaves rows that no longer sum to 1.
-- **Forgetting the shift.** If decoder inputs are not shifted relative to the targets, position $i$ sees the token it must predict. Training loss collapses toward zero and the model produces garbage at inference, because it learned to copy.
 - **Confusing padding masks with causal masks.** They solve different problems: a padding mask hides padding tokens in a batch, a causal mask hides future tokens. Real code often needs both, combined.
-- **Fully masked rows.** If every entry in a row is $-\infty$, softmax computes $0/0$ and returns NaN (try `softmax(np.full((1, 3), -np.inf))`). Make sure every query has at least one allowed key, and in low-precision floats prefer the dtype's most negative finite value over a literal infinity.
-- **Mixing up cross-attention sources.** Queries come from the decoder; keys and values come only from the encoder output. Swapping them changes what the layer computes.
 - **Believing the mask only matters in training.** It also matters at inference whenever several tokens are processed in parallel, for example when a long prompt is first fed through the model.
 
 ## Summary
